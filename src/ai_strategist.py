@@ -147,36 +147,231 @@ def generate_ai_strategy_brief(circuit_name: str, circuit_info: dict, prediction
 """
     return brief
 
-def answer_strategist_query(user_question: str, circuit_name: str, pred_df: pd.DataFrame) -> str:
+
+DRIVER_SYNONYMS = {
+    "verstappen": "VER", "max": "VER", "ver": "VER",
+    "norris": "NOR", "lando": "NOR", "nor": "NOR",
+    "leclerc": "LEC", "charles": "LEC", "lec": "LEC",
+    "hamilton": "HAM", "lewis": "HAM", "ham": "HAM",
+    "russell": "RUS", "george": "RUS", "rus": "RUS",
+    "piastri": "PIA", "oscar": "PIA", "pia": "PIA",
+    "antonelli": "ANT", "kimi": "ANT", "ant": "ANT",
+    "sainz": "SAI", "carlos": "SAI", "sai": "SAI",
+    "albon": "ALB", "alex": "ALB", "alb": "ALB",
+    "alonso": "ALO", "fernando": "ALO", "alo": "ALO",
+    "stroll": "STR", "lance": "STR", "str": "STR",
+    "gasly": "GAS", "pierre": "GAS", "gas": "GAS",
+    "ocon": "OCO", "esteban": "OCO", "oco": "OCO",
+    "bearman": "BEA", "ollie": "BEA", "bea": "BEA",
+    "hulkenberg": "HUL", "nico": "HUL", "hul": "HUL",
+    "bortoleto": "BOR", "gabriel": "BOR", "bor": "BOR",
+    "tsunoda": "TSU", "yuki": "TSU", "tsu": "TSU",
+    "lawson": "LAW", "liam": "LAW", "law": "LAW",
+    "hadjar": "HAD", "isack": "HAD", "had": "HAD",
+    "doohan": "DOO", "jack": "DOO", "doo": "DOO",
+    "colapinto": "COL", "franco": "COL", "col": "COL",
+    "perez": "PER", "checo": "PER", "per": "PER",
+    "bottas": "BOT", "valtteri": "BOT", "bot": "BOT",
+}
+
+def detect_driver(query: str):
+    words = query.lower().replace("?", " ").replace("!", " ").replace(".", " ").replace("'", " ").replace('"', ' ').replace(":", " ").replace("-", " ").split()
+    for w in words:
+        if w in DRIVER_SYNONYMS:
+            return DRIVER_SYNONYMS[w]
+    return None
+
+def answer_strategist_query(
+    user_question: str,
+    circuit_name: str,
+    session_type: str = "🏁 Race Day",
+    pred_df: pd.DataFrame = None,
+    circuit_info: dict = None,
+    is_wet: bool = False,
+    history: list = None,
+    q_df: pd.DataFrame = None,
+    fp_df: pd.DataFrame = None,
+    session_data: pd.DataFrame = None,
+    operation_mode: str = ""
+) -> str:
+    """
+    Multi-session conversational F1 Pit Wall Chatbot.
+    Responds to tactical, telemetry, pace, and strategic inquiries across
+    Race Day, Qualifying, and Free Practice.
+    """
+    # Backwards compatibility: if pred_df was passed as session_type
+    if isinstance(session_type, pd.DataFrame) and pred_df is None:
+        pred_df = session_type
+        session_type = "🏁 Race Day"
+
+    circuit_info = circuit_info or {}
     client = get_gemini_client()
+
+    # If Gemini API client is available, leverage LLM with deep conversational context
     if client:
         try:
-            top_info = pred_df.head(5)[["driver", "team", "grid_position", "podium_prob"]].to_string()
-            prompt = f"""
-            You are the F1 Head of Strategy responding to a driver or team principal over the team radio.
-            Context: {circuit_name} Grand Prix.
-            Top predicted grid: {top_info}
-            Question: "{user_question}"
-            Answer concisely in 2 to 3 sentences like an authentic F1 engineer on the pit wall.
-            """
+            top_race_info = ""
+            if pred_df is not None and not pred_df.empty:
+                cols = [c for c in ["predicted_rank", "driver", "team", "grid_position", "win_prob", "podium_prob"] if c in pred_df.columns]
+                top_race_info = pred_df.head(6)[cols].to_string(index=False)
+
+            quali_info = ""
+            if q_df is not None and not q_df.empty:
+                cols = [c for c in ["q_rank", "driver", "team", "lap_time", "gap_to_pole", "phase"] if c in q_df.columns]
+                quali_info = q_df.head(6)[cols].to_string(index=False)
+
+            fp_info = ""
+            if fp_df is not None and not fp_df.empty:
+                cols = [c for c in ["fp_rank", "driver", "team", "flying_lap_time", "gap_to_p1", "long_run_time", "speed_trap_kmh"] if c in fp_df.columns]
+                fp_info = fp_df.head(6)[cols].to_string(index=False)
+
+            history_str = ""
+            if history:
+                recent_history = history[-6:]
+                history_str = "\n".join([f"{msg.get('role', 'user').capitalize()}: {msg.get('content', '')}" for msg in recent_history])
+
+            system_context = f"""
+You are the Formula 1 Head of Strategy & Chief Race Engineer on the pit wall.
+You are communicating directly with the driver and Team Principal over the encrypted team radio.
+
+Current Mission Context:
+- Track: {circuit_name} ({circuit_info.get('type', 'Grand Prix Circuit')})
+- Active Session: {session_type}
+- Weather Condition: {'🌧️ Wet Track / Rain Contingency' if is_wet else '☀️ Dry / Optimal Track'}
+- Circuit Aero Downforce: {circuit_info.get('downforce_index', 0.6)*100:.0f}%
+- Tire Degradation Rating: {circuit_info.get('tire_degradation', 'Medium')}
+- Safety Car Probability: {circuit_info.get('safety_car_prob', 0.5)*100:.0f}%
+
+Data & Standings Available:
+[Race Day Predictions]:
+{top_race_info}
+
+[Qualifying Classification]:
+{quali_info}
+
+[Free Practice Classification]:
+{fp_info}
+
+Recent Radio Transcript:
+{history_str}
+
+Driver / User Transmission:
+"{user_question}"
+
+Instructions:
+1. Respond in 2 to 4 concise, authentic sentences with authentic F1 engineer radio tone (e.g. "Copy that", "Delta positive", "Box box", "Strat Mode 2", "Gap behind").
+2. Answer specifically based on the current session ({session_type}) and actual telemetry/results.
+3. Be tactical, precise, and authoritative. Do not break character.
+"""
             resp = client.models.generate_content(
                 model="gemini-2.5-flash",
-                contents=prompt
+                contents=system_context
             )
             if resp and resp.text:
-                return resp.text
+                return resp.text.strip().replace('"', '')
         except Exception:
             pass
 
+    # ================= INTELLIGENT EXPERT HEURISTIC ENGINE (OFFLINE) =================
     q_lower = user_question.lower()
-    p1 = pred_df.iloc[0]["driver"]
-    p2 = pred_df.iloc[1]["driver"]
+    deg_level = circuit_info.get("tire_degradation", "Medium")
+    sc_prob = circuit_info.get("safety_car_prob", 0.5)
+    df_index = circuit_info.get("downforce_index", 0.6)
 
-    if "undercut" in q_lower or "pit" in q_lower:
-        return f"Box opposite to {p2}. If {p2} stays out on lap 20, we box for Hard tires immediately to capitalize on the 1.6-second out-lap delta."
-    elif "rain" in q_lower or "weather" in q_lower:
-        return "Radar shows rain clouds 8km out with intensity rising. We stay on slicks until sector 2 telemetry confirms lap times dropping by 4 seconds."
-    elif "safety car" in q_lower:
-        return f"Copy, Delta positive! Pit window is open. If SC is deployed now, we box {p1} for scrubbed Softs to attack on the restart."
+    # 1. Driver-specific query lookup
+    drv = detect_driver(user_question)
+    if drv:
+        if "Quali" in session_type and q_df is not None and not q_df.empty:
+            match = q_df[q_df["driver"] == drv]
+            if not match.empty:
+                r = match.iloc[0]
+                return f"Radio check on {drv}: Currently classified P{r['q_rank']} with lap time {r['lap_time']} ({r['gap_to_pole']} to pole) in {r.get('phase', 'Q-Shootout')}. Delta in sector 2 is solid."
+        elif ("Practice" in session_type or "FP" in session_type) and fp_df is not None and not fp_df.empty:
+            match = fp_df[fp_df["driver"] == drv]
+            if not match.empty:
+                r = match.iloc[0]
+                return f"Practice report on {drv}: Clocked {r['flying_lap_time']} (P{r['fp_rank']}, {r['gap_to_p1']}) with speed trap {r['speed_trap_kmh']} km/h over {r['laps_completed']} laps. Long-run pace is steady at {r['long_run_time']}."
+        elif pred_df is not None and not pred_df.empty:
+            match = pred_df[pred_df["driver"] == drv]
+            if not match.empty:
+                r = match.iloc[0]
+                win_str = f"{r['win_prob']*100:.1f}%" if "win_prob" in r else "N/A"
+                pod_str = f"{r['podium_prob']*100:.1f}%" if "podium_prob" in r else "N/A"
+                rank_str = f"P{r['predicted_rank']}" if "predicted_rank" in r else f"P{r.get('grid_position', '-')}"
+                return f"Tactical outlook for {drv} ({r.get('team', 'Team')}): Starting Grid {r.get('grid_position', '-')}, projected finish {rank_str}. Win Probability: {win_str}, Podium: {pod_str}. Recommend aggressive stint management."
+
+    # 2. General radio check / greeting
+    if any(k in q_lower for k in ["radio check", "loud and clear", "copy", "can you hear me", "read me", "hello", "hi "]):
+        return f"Loud and clear! Pit wall telemetry and timing loops for {circuit_name} ({session_type}) are active and nominal. Standing by for strategic calls."
+
+    # 3. Qualifying queries
+    if "Quali" in session_type or any(k in q_lower for k in ["pole", "q1", "q2", "q3", "knockout", "elimination", "qualifying", "out-lap", "out lap"]):
+        if q_df is not None and not q_df.empty:
+            p1 = q_df.iloc[0]
+            p2 = q_df.iloc[1]
+        else:
+            p1 = {"driver": "VER", "team": "Red Bull Racing", "lap_time": "1:26.500", "gap_to_pole": "POLE"}
+            p2 = {"driver": "NOR", "team": "McLaren", "lap_time": "1:26.592", "gap_to_pole": "+0.092s"}
+
+        if any(k in q_lower for k in ["pole", "fastest", "p1", "first"]):
+            return f"Projected Pole Position: {p1['driver']} ({p1['team']}) with a benchmark lap time of {p1['lap_time']}, holding a {p2['gap_to_pole']} margin over {p2['driver']}. Grip is peaking in the final sector."
+        elif any(k in q_lower for k in ["elimination", "knockout", "drop zone", "q1", "q2", "danger", "cut off", "cutoff"]):
+            elim_q1 = ", ".join(q_df.iloc[15:]["driver"].tolist()[:5]) if q_df is not None and len(q_df) >= 20 else "midfield pack"
+            elim_q2 = ", ".join(q_df.iloc[10:15]["driver"].tolist()[:5]) if q_df is not None and len(q_df) >= 15 else "drop zone contenders"
+            return f"Elimination alert: Q1 drop zone includes [{elim_q1}] with cutoff delta at +0.70s. Q2 bubble includes [{elim_q2}] with safety margin razor-thin at ~0.15s. Clean air is essential."
+        elif any(k in q_lower for k in ["tire prep", "tyre prep", "out-lap", "out lap", "warm", "warmup"]):
+            return f"Soft compound out-lap protocol: maintain brake duct temps at 550°C and weave vigorously through Sector 2. Target bulk tire temp of 105°C before final corner apex. Open ERS Mode 8 on straight."
+        elif any(k in q_lower for k in ["track evolution", "grip", "rubber", "ramp"]):
+            return f"Track evolution is modeled at +0.45s to +0.65s from Q1 through Q3 as Pirelli rubber beds in. Target late pit exit in Q3 to cross the start line with 25 seconds remaining."
+        elif any(k in q_lower for k in ["tow", "slipstream", "gap", "clean air"]):
+            return f"Ensure minimum 4.5s clean air gap to the car ahead to avoid turbulent dirty air wash. A slipstream on the main straight offers ~0.18s gain if positioned 3.0s back."
+
+    # 4. Free Practice queries
+    if "Practice" in session_type or "FP" in session_type or any(k in q_lower for k in ["practice", "fp1", "fp2", "fp3", "long run", "race stint", "high fuel", "setup", "downforce", "wing", "curb", "kerb"]):
+        if fp_df is not None and not fp_df.empty:
+            f1 = fp_df.iloc[0]
+            f2 = fp_df.iloc[1]
+        else:
+            f1 = {"driver": "VER", "team": "Red Bull Racing", "flying_lap_time": "1:26.700", "speed_trap_kmh": "322.8", "laps_completed": "24", "long_run_time": "1:30.500"}
+            f2 = {"driver": "NOR", "team": "McLaren", "flying_lap_time": "1:26.780", "speed_trap_kmh": "322.0", "laps_completed": "22", "long_run_time": "1:30.580"}
+
+        if any(k in q_lower for k in ["fastest", "leader", "benchmark", "flying lap"]):
+            return f"Free Practice benchmark leader is {f1['driver']} ({f1['team']}) setting a flying lap of {f1['flying_lap_time']} with a 322 km/h Sector 1 speed trap across {f1['laps_completed']} laps."
+        elif any(k in q_lower for k in ["long run", "race stint", "high fuel", "stint pace"]):
+            return f"Long-run high-fuel simulations (110kg trim) show {f1['driver']} averaging {f1['long_run_time']} on Mediums. Our stint pace delta to {f2['driver']} is within +0.06s/lap, demonstrating strong thermal control."
+        elif any(k in q_lower for k in ["downforce", "wing", "aero", "drag"]):
+            return f"Circuit downforce index is evaluated at {df_index*100:.0f}%. Recommend medium-high angle on rear wing flap with balanced front beam-wing balance to protect high-speed apex stability."
+        elif any(k in q_lower for k in ["curb", "kerb", "suspension", "damper", "ride height"]):
+            return f"Curb compliance setup: soften front heave springs by 1 notch and raise front ride height by 1.5mm to prevent porpoising and bottoming over kerb strikes."
+        elif any(k in q_lower for k in ["tire", "tyre", "deg", "degradation"]):
+            return f"Practice tire wear shows {deg_level} degradation (~0.09s/lap on Mediums, 0.15s/lap on Softs). Front-left graining is the limiting factor; manage slip angles in mid-speed turns."
+
+    # 5. Race Day & Tactical queries
+    p1_d = pred_df.iloc[0]["driver"] if pred_df is not None and not pred_df.empty else "RUS"
+    p2_d = pred_df.iloc[1]["driver"] if pred_df is not None and not pred_df.empty else "HAM"
+    p3_d = pred_df.iloc[2]["driver"] if pred_df is not None and not pred_df.empty else "VER"
+
+    if any(k in q_lower for k in ["undercut", "overcut"]):
+        if deg_level in ["High", "Very High"]:
+            return f"Box opposite to {p2_d}! With {deg_level} degradation, an undercut provides an estimated 1.5s delta advantage on fresh Hards. Pull the trigger on Lap 18-20 before rival reacts."
+        else:
+            return f"Track position is premium at {circuit_name}. Overcut is preferred; extend the opening stint by 4 laps to capitalize on clear air as rivals emerge in midfield traffic."
+    elif any(k in q_lower for k in ["safety car", "vsc", "yellow"]):
+        return f"Delta positive! Pit window is OPEN. If Safety Car is deployed, box immediately for fresh tires. Pit-loss delta drops from 21.5s to 12.0s under neutralization—saving ~9.5s cheap stop time."
+    elif any(k in q_lower for k in ["rain", "wet", "weather", "intermediate", "crossover"]):
+        return f"Weather radar monitoring rain cells incoming. Slick-to-intermediate crossover is active when lap times drop by +4.2 seconds. Stay on slicks until Sector 2 telemetry confirms standing water, then box for Inters (Green wall)."
+    elif any(k in q_lower for k in ["strategy", "pit stop", "1-stop", "2-stop", "one stop", "two stop", "pit"]):
+        if deg_level == "Very High":
+            return f"Optimal strategy is a 2-Stop: Soft (Laps 1-14) -> Medium (Laps 15-34) -> Hard (Laps 35-End). High thermal wear penalizes 1-stoppers by over 14 seconds total race time."
+        else:
+            return f"Primary strategy is a 1-Stop: Medium (Laps 1-22) -> Hard (Laps 23-End). Alternate 2-stop contingency is active if early Safety Car appears between Laps 10-16."
+    elif any(k in q_lower for k in ["winner", "win", "who will win", "predict", "projected", "podium"]):
+        p1_prob = f"{pred_df.iloc[0]['win_prob']*100:.1f}%" if pred_df is not None and "win_prob" in pred_df.columns else "24.5%"
+        return f"Projected Winner: {p1_d} with a {p1_prob} win probability. Top podium fight is projected between {p1_d}, {p2_d}, and {p3_d}. Launch down to Turn 1 will dictate stint strategy."
+    elif any(k in q_lower for k in ["actual", "real", "concluded", "history"]):
+        if session_data is not None and not session_data.empty and "final_position" in session_data.columns:
+            act_w = session_data[session_data["final_position"] == 1].iloc[0]
+            return f"Historical race verification: Actual race winner was {act_w['driver']} ({act_w['team']}). Our AI model projected {p1_d} with strong podium alignment."
+        return f"Looking at {circuit_name} racing history: tyre management and Safety Car probability ({sc_prob*100:.0f}%) have historically determined the podium."
     else:
-        return f"Understood. We are monitoring sector 2 micro-sectors. Push Mode 6 for two laps to build a 2.5-second buffer over {p2}."
+        return f"Understood. Telemetry indicates Sector 2 pace is competitive. Push Engine Mode 6 for two laps to expand the gap to {p2_d} by 1.8 seconds before the pit window opens."

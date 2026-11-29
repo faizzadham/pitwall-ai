@@ -141,7 +141,7 @@ flowchart TD
 ### 🤖 Tab 3: Pit-Wall Chief Race Engineer Briefing
 - Domain-specific tactical briefing powered by **Google Gemini API**.
 - Covers optimal pit stop windows (undercut vs. overcut), tire compound delta, safety car probabilities, and sector advantages.
-- **Interactive Team Radio Q&A:** Click preset tactical questions or ask custom strategy queries directly to the AI Chief Strategist.
+- **Interactive Team Radio Q&A Chatbot:** Multi-turn conversational pit-wall radio chat simulating real Chief Race Engineer communications. Answers questions across every Grand Prix, session (Race Day, Qualifying, and Free Practice), driver, and weather condition (e.g., pole time & Q1/Q2 knockouts, practice long-run pace & wing setup, pit-stop windows, undercut/overcut, Safety Car cheap stops, and rain crossover deltas). Features session-tailored quick tactical transmission chips and transcript reset.
 
 ### 🏆 Tab 4: 2026 Season Forecaster (Until Finale)
 - Simulates every remaining calendar round until Round 24 (Abu Dhabi finale).
