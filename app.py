@@ -839,14 +839,17 @@ with tab3:
         if fp_cols[3].button("🛞 Tire deg on long runs?", key="btn_fp4"):
             prompt_to_submit = "What is our tire degradation rate on high-fuel practice stints?"
     else:
-        r_cols = st.columns(4)
-        if r_cols[0].button("🏆 Projected race winner?", key="btn_r1"):
-            prompt_to_submit = "Who is projected to win the Grand Prix and what is the podium fight?"
-        if r_cols[1].button("⏱️ Optimal pit stop strategy?", key="btn_r2"):
+        target_team = actual_team if ('actual_team' in locals() and actual_team) else 'Mercedes'
+        r_cols = st.columns(5)
+        if r_cols[0].button("🏆 Who won / podium?", key="btn_r1"):
+            prompt_to_submit = f"Who won the Grand Prix at {selected_circuit_label} and what was the podium finish?"
+        if r_cols[1].button("⏱️ Optimal pit strategy?", key="btn_r2"):
             prompt_to_submit = "What is our recommended pit stop strategy and target pit window?"
-        if r_cols[2].button("🛞 Undercut on Lap 19?", key="btn_r3"):
+        if r_cols[2].button(f"🏎️ {target_team} strategy?", key="btn_r_team"):
+            prompt_to_submit = f"What strategies did {target_team} use?"
+        if r_cols[3].button("🛞 Undercut on Lap 19?", key="btn_r3"):
             prompt_to_submit = "Should we attempt an undercut on Lap 19?"
-        if r_cols[3].button("🚨 Safety Car: Box now?", key="btn_r4"):
+        if r_cols[4].button("🚨 Safety Car: Box now?", key="btn_r4"):
             prompt_to_submit = "Safety Car deployed! Do we box now for fresh tires?"
 
     # Render Chat History
