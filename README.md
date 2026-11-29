@@ -141,7 +141,7 @@ flowchart TD
 ### 🤖 Tab 3: Pit-Wall Chief Race Engineer Briefing
 - Domain-specific tactical briefing powered by **Google Gemini API**.
 - Covers optimal pit stop windows (undercut vs. overcut), tire compound delta, safety car probabilities, and sector advantages.
-- **Interactive Team Radio Q&A Chatbot:** Multi-turn conversational pit-wall radio chat simulating real Chief Race Engineer communications. Answers questions across every Grand Prix, session (Race Day, Qualifying, and Free Practice), driver, and weather condition (e.g., pole time & Q1/Q2 knockouts, practice long-run pace & wing setup, pit-stop windows, undercut/overcut, Safety Car cheap stops, and rain crossover deltas). Features session-tailored quick tactical transmission chips and transcript reset.
+- **PitWall F1 AI — Formula 1 Specialist Chatbot (`src/f1_knowledge.py` & `src/ai_strategist.py`):** A Gemini-style conversational F1 assistant built specifically for Formula 1 racing across **Grand Prix (GP)**, **Qualifying (Quali)**, and **Free Practice (FP)**. Answers both general F1 questions (Q1/Q2/Q3 formats, FP1–FP3 testing, 2026 Active Aero & Manual Override rules, Parc Fermé, Pirelli tire physics, flags/penalties, undercut vs. overcut) and dynamic **2022–2026 historical dataset queries** (cross-season race winners, constructor strategies, driver career stats, and track comparisons) both with Gemini 2.5 Flash RAG and offline.
 
 ### 🏆 Tab 4: 2026 Season Forecaster (Until Finale)
 - Simulates every remaining calendar round until Round 24 (Abu Dhabi finale).

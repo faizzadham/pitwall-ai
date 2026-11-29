@@ -772,10 +772,10 @@ with tab3:
     st.markdown(strategy_brief)
 
     st.divider()
-    st.write("### 📻 Interactive Team Radio Q&A Chatbot")
-    st.caption("Encrypted pit-to-car radio link. Inquire about race outcomes, pit-stop windows, tire degradation, setups, and session classifications across every GP, FP, and Qualifying.")
+    st.write("### 🤖 PitWall F1 AI — Formula 1 Specialist Chatbot")
+    st.caption("Like Gemini, deeply niched toward Formula 1: ask anything about Grand Prix rules, Qualifying (Q1–Q3), Free Practice (FP1–FP3), 2026 Active Aero regulations, Pirelli tires, team strategies, track comparisons, or 2022–2026 historical race results.")
 
-    # Calculate session-specific data for radio engineer context
+    # Calculate session-specific data for AI context
     try:
         chat_q_df = predictor.predict_qualifying(active_grid, circuit_info, is_rain=is_wet)
     except Exception:
@@ -785,13 +785,16 @@ with tab3:
     except Exception:
         chat_fp_df = None
 
-    # Initialize Team Radio Chat History in session_state
+    # Initialize F1 AI Chat History in session_state
     if "team_radio_history" not in st.session_state:
         st.session_state["team_radio_history"] = [
             {
                 "role": "assistant",
-                "callsign": "🎧 Pit Wall",
-                "content": f"Radio check. Pit wall link established for **{selected_circuit_label}** ({selected_session}). Standing by for tactical queries, pit windows, tire wear telemetry, or qualifying delta calculations."
+                "callsign": "🤖 PitWall F1 AI",
+                "content": (
+                    f"Hi! I'm **PitWall F1 AI** — your Formula 1 specialist assistant synced with **{selected_circuit_label}** (`{selected_session}`).\n\n"
+                    "Ask me general F1 questions across **Grand Prix (GP)**, **Qualifying (Quali)**, and **Free Practice (FP)**, 2026 technical rules, aerodynamics, tire strategies, or specific **2022–2026 race results**!"
+                )
             }
         ]
 
@@ -800,34 +803,34 @@ with tab3:
     with stat_col1:
         st.markdown(f"""
         <div style="background: rgba(255,255,255,0.05); padding: 8px 14px; border-radius: 8px; border-left: 4px solid #00D2BE; font-size: 0.9rem;">
-            🟢 <b>CHANNEL OPEN:</b> <code>COMMS-1</code> | <b>CIRCUIT:</b> {selected_circuit_label} | <b>SESSION:</b> {selected_session} | <b>MODE:</b> {'GEMINI 2.5 FLASH' if os.environ.get('GEMINI_API_KEY') else 'LOCAL EXPERT ENGINE'}
+            🟢 <b>F1 AI ONLINE</b> | <b>CONTEXT:</b> {selected_circuit_label} ({selected_session}) | <b>ENGINE:</b> {'GEMINI 2.5 FLASH + F1 RAG' if os.environ.get('GEMINI_API_KEY') else 'LOCAL F1 KNOWLEDGE & RAG ENGINE'}
         </div>
         """, unsafe_allow_html=True)
     with stat_col2:
-        if st.button("🗑️ Clear Transcript", use_container_width=True):
+        if st.button("🗑️ Clear Chat", use_container_width=True):
             st.session_state["team_radio_history"] = [
                 {
                     "role": "assistant",
-                    "callsign": "🎧 Pit Wall",
-                    "content": f"Radio check. Pit wall link reset for **{selected_circuit_label}** ({selected_session}). Standing by for your strategic instructions."
+                    "callsign": "🤖 PitWall F1 AI",
+                    "content": f"Chat cleared! Still synced with **{selected_circuit_label}** (`{selected_session}`). What Formula 1 topic or race result can I help you explore?"
                 }
             ]
             st.rerun()
 
-    # Dynamic Quick Radio Chips depending on active session
-    st.markdown("##### ⚡ Quick Tactical Transmissions:")
+    # Quick Prompt Chips: Row 1 (Active Session & Dataset) + Row 2 (General F1 Knowledge)
+    st.markdown("##### ⚡ Suggested Prompts (Active Session & General F1):")
     prompt_to_submit = None
 
     if "Qualifying" in selected_session:
         q_cols = st.columns(4)
         if q_cols[0].button("⏱️ Who has pole & lap time?", key="btn_q1"):
             prompt_to_submit = "Who is projected on pole and what is the pole lap time?"
-        if q_cols[1].button("⚠️ Q1/Q2 elimination risk?", key="btn_q2"):
+        if q_cols[1].button("⚠️ Q1/Q2 elimination drop zone?", key="btn_q2"):
             prompt_to_submit = "Who is in danger of elimination in Q1 and Q2?"
-        if q_cols[2].button("🛞 Out-lap tire warmup?", key="btn_q3"):
-            prompt_to_submit = "What is our soft tire preparation protocol on the out-lap?"
-        if q_cols[3].button("📈 Track evolution delta?", key="btn_q4"):
-            prompt_to_submit = "How much track evolution is expected from Q1 to Q3?"
+        if q_cols[2].button("🏎️ Ferrari qualifying strategy?", key="btn_q3"):
+            prompt_to_submit = "What qualifying strategy did Ferrari use?"
+        if q_cols[3].button("📊 2026 race winners summary", key="btn_q4"):
+            prompt_to_submit = "Summarize the 2026 F1 race winners so far"
     elif "Practice" in selected_session or "FP" in selected_session:
         fp_cols = st.columns(4)
         if fp_cols[0].button("🔧 Who led Free Practice?", key="btn_fp1"):
@@ -836,21 +839,29 @@ with tab3:
             prompt_to_submit = "How is our long-run race stint pace comparing to rivals on high fuel?"
         if fp_cols[2].button("🏎️ Downforce & wing setup?", key="btn_fp3"):
             prompt_to_submit = "What aerodynamic downforce and wing angle setup should we run here?"
-        if fp_cols[3].button("🛞 Tire deg on long runs?", key="btn_fp4"):
-            prompt_to_submit = "What is our tire degradation rate on high-fuel practice stints?"
+        if fp_cols[3].button("📊 2026 race winners summary", key="btn_fp4"):
+            prompt_to_submit = "Summarize the 2026 F1 race winners so far"
     else:
         target_team = actual_team if ('actual_team' in locals() and actual_team) else 'Mercedes'
-        r_cols = st.columns(5)
-        if r_cols[0].button("🏆 Who won / podium?", key="btn_r1"):
-            prompt_to_submit = f"Who won the Grand Prix at {selected_circuit_label} and what was the podium finish?"
-        if r_cols[1].button("⏱️ Optimal pit strategy?", key="btn_r2"):
-            prompt_to_submit = "What is our recommended pit stop strategy and target pit window?"
-        if r_cols[2].button(f"🏎️ {target_team} strategy?", key="btn_r_team"):
+        r_cols = st.columns(4)
+        if r_cols[0].button(f"🏎️ {target_team} strategy used?", key="btn_r_team"):
             prompt_to_submit = f"What strategies did {target_team} use?"
-        if r_cols[3].button("🛞 Undercut on Lap 19?", key="btn_r3"):
-            prompt_to_submit = "Should we attempt an undercut on Lap 19?"
-        if r_cols[4].button("🚨 Safety Car: Box now?", key="btn_r4"):
-            prompt_to_submit = "Safety Car deployed! Do we box now for fresh tires?"
+        if r_cols[1].button("🏆 Who won / race podium?", key="btn_r1"):
+            prompt_to_submit = f"Who won the Grand Prix at {selected_circuit_label} and what was the podium finish?"
+        if r_cols[2].button("⏱️ Optimal pit strategy?", key="btn_r2"):
+            prompt_to_submit = "What is our recommended pit stop strategy and target pit window?"
+        if r_cols[3].button("📊 2026 race winners summary", key="btn_r3"):
+            prompt_to_submit = "Summarize the 2026 F1 race winners so far"
+
+    g_cols = st.columns(4)
+    if g_cols[0].button("🗓️ GP vs Quali vs FP explained", key="btn_gen1"):
+        prompt_to_submit = "What is the difference between GP, Qualifying, and Free Practice in F1?"
+    if g_cols[1].button("⏱️ How Q1, Q2 & Q3 work", key="btn_gen2"):
+        prompt_to_submit = "How does F1 Qualifying (Q1, Q2, Q3) and Parc Fermé work?"
+    if g_cols[2].button("⚡ 2026 Active Aero & Rules", key="btn_gen3"):
+        prompt_to_submit = "Explain the 2026 F1 regulations (Active Aero, Manual Override, Hybrid PU)"
+    if g_cols[3].button("🛞 Undercut vs Overcut & Tires", key="btn_gen4"):
+        prompt_to_submit = "Explain Undercut vs Overcut and Pirelli tire compounds"
 
     # Render Chat History
     chat_container = st.container()
@@ -858,23 +869,21 @@ with tab3:
         for msg in st.session_state["team_radio_history"]:
             if msg["role"] == "user":
                 with st.chat_message("user", avatar="🏎️"):
-                    st.markdown(f"**Driver:** *\"{msg['content']}\"*")
+                    st.markdown(f"**You:** {msg['content']}")
             else:
-                with st.chat_message("assistant", avatar="🎧"):
-                    st.markdown(f"**{msg.get('callsign', '🎧 Pit Wall')}:** {msg['content']}")
+                with st.chat_message("assistant", avatar="🤖"):
+                    st.markdown(msg["content"])
 
     # Handle User Input (via chat_input or quick chip button)
-    user_chat_input = st.chat_input("Radio check... Ask race engineer about pit strategy, qualifying deltas, tire wear, setup...")
+    user_chat_input = st.chat_input("Ask PitWall F1 AI anything (GP rules, Q1-Q3 qualifying, FP1-FP3 setups, 2026 cars, strategies, or 2022-2026 results)...")
     active_prompt = prompt_to_submit or user_chat_input
 
     if active_prompt:
-        # Add user message
         st.session_state["team_radio_history"].append({
             "role": "user",
             "content": active_prompt
         })
-        # Generate strategist answer
-        with st.spinner("Pit wall calculating telemetry and pit delta..."):
+        with st.spinner("PitWall F1 AI analyzing regulations, telemetry & race database..."):
             engineer_response = answer_strategist_query(
                 user_question=active_prompt,
                 circuit_name=selected_circuit_label,
@@ -888,10 +897,9 @@ with tab3:
                 session_data=session_data,
                 operation_mode=operation_mode
             )
-        # Add assistant message
         st.session_state["team_radio_history"].append({
             "role": "assistant",
-            "callsign": "🎧 Pit Wall",
+            "callsign": "🤖 PitWall F1 AI",
             "content": engineer_response
         })
         st.rerun()
