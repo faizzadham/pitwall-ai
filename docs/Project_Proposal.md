@@ -1,61 +1,97 @@
 # Project Proposal: PitWall AI
-## Formula 1 Race Outcome Predictor & Strategy Replay
+**Course:** SDT 2143 — Artificial Intelligence in Modern Computing  
+**Assessment Task:** Mini AI Hackathon (Assignment Component A: Project Proposal — 10 Marks | CLO 2, PO 3)  
+**Selected Theme:** AI for Problem Solving  
+**Academic Period:** July 2026 | **Institution:** German-Malaysian Institute (GMI)  
+**Examiner:** AININ SOFIYA HISHAM | **Program / Group:** SWE / 7  
 
-> **Course:** SDT 2143 Artificial Intelligence in Modern Computing  
-> **Institution:** German-Malaysian Institute (GMI) — Academic Period: July 2026  
-> **Theme:** AI for Problem Solving  
-> **Project Title:** PitWall AI: Formula 1 Next-Race Predictor & Strategy Replay  
-> **Deliverable:** Project Proposal (10 Marks | CLO 2, PO 3)  
-
----
-
-## 1. Project Title & Theme Justification
-- **Project Title:** PitWall AI: Formula 1 Next-Race Predictor & Strategy Replay
-- **Theme:** AI for Problem Solving
-- **Justification:** Formula 1 represents the pinnacle of multi-variable data science and motorsport engineering. Each race weekend produces hundreds of millions of telemetry and timing data points. Predicting race outcomes and synthesizing strategy in real-time is a high-dimensional problem where traditional statistical models fail to capture non-linear interactions. PitWall AI addresses this problem by pairing tabular predictive machine learning with generative AI reasoning.
+**Project Team Members:**
+1. **MUHAMMAD FAIZ ADHAM BIN MAHAZAMIL**
+2. **NIK MUHAMMAD FIRAS AMZAR BIN NARMIAZRUL**
 
 ---
 
-## 2. Problem Statement
-Predicting Formula 1 race outcomes (winner, podium finishes, point scorers) is a complex challenge because outcomes depend on non-linear interactions:
-1. Qualifying grid position and qualifying pace deltas.
-2. Historical circuit characteristics (downforce demands, asphalt abrasiveness, power sensitivity).
-3. Constructor mechanical reliability and in-season aerodynamic development momentum.
-4. Tire compound degradation curves and weather volatility.
-Motorsport analysts, sim-racers, and fans lack accessible, explainable tools that convert raw telemetry into probabilistic outcomes and plain-English strategic engineering insights.
+## 1. Executive & Innovative Idea Summary
+
+**PitWall AI** is an end-to-end **Dual-AI Motorsport Decision Support & Telemetry Simulation Platform** engineered for Formula 1 race strategy prediction, official multi-session Free Practice (FP1–FP3) analysis, Qualifying modeling, and interactive 2D telemetry replay.
+
+Unlike conventional sports dashboards that present static post-race tables or subjective pundit commentary, PitWall AI unifies **two complementary branches of Artificial Intelligence** inside a single reactive web workspace:
+
+1. **Quantitative Tabular Machine Learning (`Scikit-Learn` Ensemble):** A dual-head predictive pipeline combining a balanced `RandomForestClassifier` (for Top-3 podium & winner probabilities) and a `GradientBoostingRegressor` (for continuous finishing rank estimation across grids of up to 22 cars), trained chronologically on **2,322 Grand Prix entries (2022–2026)** without temporal data leakage.
+2. **Retrieval-Augmented Generative Reasoning (`Google Gemini 2.5 Flash` + Domain RAG):** A custom Formula 1 Knowledge & Data Retrieval Engine (`src/f1_knowledge.py`) that feeds real-time ML probability vectors, circuit aerodynamics, Pirelli tire stint limits, and verified 2022–2026 race records directly into Gemini 2.5 Flash (with an automatic deterministic local F1 Specialist engine when operating offline).
+
+To bridge the gap between raw predictions and engineering comprehension, PitWall AI also embeds a **standalone 60-FPS HTML5 Canvas 2D Replay Arena** driven by official transponder GPS coordinates across **25 FIA circuits**, smoothed with `SciPy` Gaussian curvature filtering (`gaussian_filter1d`).
 
 ---
 
-## 3. Project Objectives
-1. **Automated Telemetry Pipeline:** Ingest and process genuine historical and current-era Formula 1 session data using FastF1 and official transponder telemetry.
-2. **Predictive Machine Learning Engine:** Train an ensemble model (Random Forest Classifier & Gradient Boosting Regressor) achieving >85% Top-3 podium prediction accuracy and a mean absolute error (MAE) under 2.2 finishing positions.
-3. **Generative AI Race Strategist:** Integrate Google Gemini API as an automated Chief Race Engineer to translate raw probability vectors into tactical debriefs, pit stop windows, and team radio guidance.
-4. **Interactive 2D Simulation Arena:** Build an interactive Streamlit web dashboard providing standalone 2D Race Day simulations (with overtakes and leaderboard updates) and dedicated Qualifying/Practice flying lap telemetry replays across 24 authentic Grand Prix circuits.
+## 2. Problem Statement & Strong Justification
+
+### 2.1 Why Formula 1 Outcome Prediction Is a Hard Real-World Computing Problem
+
+Every Formula 1 Grand Prix weekend generates massive streams of aerodynamic, meteorological, timing, and mechanical telemetry data across Free Practice (FP1–FP3), Qualifying (Q1/Q2/Q3), Sprint sessions, and Race Day. Determining final race outcomes before lights out is exceptionally difficult because finishing positions depend on non-linear, interacting variables rather than isolated averages:
+
+| Core Variable Factor | Technical & Operational Complexity | Limitation of Static / Manual Rules |
+| :--- | :--- | :--- |
+| **1. Qualifying & Dirty-Air Track Position** | Modern ground-effect and active-aero aerodynamics make overtaking sensitive to dirty-air turbulence and DRS zones. A P1–P3 start drastically shifts win probability depending on track layout. | Naive grid sorting fails whenever faster cars start out of position (penalties/crashes) or struggle on high-degradation tracks. |
+| **2. Circuit Downforce & Thermal Degradation** | Circuits span extreme aerodynamic regimes—from ultra-low downforce (`Monza`, ~20% downforce) to maximum downforce (`Monaco`, ~95%) and aggressive lateral stress (`Lusail Qatar`, 80% downforce, 27-lap stint cap). | Generic power rankings ignore car-to-circuit aerodynamic efficiency and Pirelli C-Spec compound cliffs. |
+| **3. Constructor Package Trajectory** | In-season technical upgrades alter team competitiveness sharply within a 3-race rolling window (e.g., Mercedes and McLaren mid-2026 development swings). | Season-to-date totals react too slowly to recent aerodynamic breakthroughs or reliability collapses. |
+| **4. Practice Run-Plans & Weather Contingencies** | True FP1–FP3 pace is obscured by varying fuel loads, engine modes, and rubber track evolution, while sudden rain invalidates dry-weather setups. | Casual viewers and static tables cannot unify FP1–FP3 long-run trim pace, ML podium probabilities, and strategy trade-offs simultaneously. |
+
+### 2.2 Technical Justification for AI Over Traditional Approaches
+
+Traditional heuristic or pundit-based forecasting lacks statistical calibration, while standalone raw timing sheets overwhelm users with unstructured numbers. Conversely, Deep Neural Networks typically overfit medium-sized structured tabular datasets (~2,300 rows) and act as opaque "black boxes." 
+
+An ensemble of **decision-tree models (Random Forest + Gradient Boosting)** provides ideal bias-variance trade-offs on structured tabular features alongside exact **interpretable feature weights**, while coupling those outputs to a **RAG-grounded Large Language Model** translates complex probabilistic vectors into clear, auditable tactical briefings (undercut/overcut windows, Virtual Safety Car cheap pit stops, and wet-weather pivots).
 
 ---
 
-## 4. Scope & Target Users
-- **In Scope:**
-  - Modern ground-effect era data (2022 through 2026 season).
-  - Multi-session coverage: Free Practice (FP), Qualifying (Q), and Race Day.
-  - 24 authentic Grand Prix circuits modeled with real GPS coordinates.
-  - Dual-AI architecture: Scikit-learn tabular prediction + Gemini generative reasoning.
-  - Interactive full-season simulation until the Abu Dhabi finale.
-- **Target Users:** Motorsport fans, sports analysts, data science students, and sim-racing strategists.
+## 3. Specific AI Tools, Libraries & Technical Roles
+
+Every tool in PitWall AI serves a strictly defined architectural responsibility verified in `requirements.txt` and `src/`:
+
+| Layer | Technology / Library | Specific Usage in PitWall AI | Technical Justification |
+| :--- | :--- | :--- | :--- |
+| **Supervised ML Classifier** | `Scikit-Learn` (`RandomForestClassifier`) | Predicts calibrated **Top-3 Podium** and **Race Winner** probabilities (`140 trees`, `max_depth=6`, `class_weight='balanced'`). | Bagged decision trees resist outlier chaos (safety cars/DNFs) and handle imbalanced podium classes (`3/22` drivers per race) cleanly. |
+| **Supervised ML Regressor** | `Scikit-Learn` (`GradientBoostingRegressor`) | Predicts continuous finishing ranks (`120 trees`, `learning_rate=0.07`, `max_depth=4`, residual boosting). | Captures fine-grained non-linear interactions between grid spot and recent team momentum to resolve tie-breaks across P1–P22. |
+| **Generative AI Strategist** | `Google Gemini API` (`google-genai`, `gemini-2.5-flash`) | Virtual **Chief Race Engineer** generating multi-section tactical briefings and answering interactive Team Radio Q&A. | Synthesizes structured probabilities, weather flags, and track risk into fluent motorsport strategy explanations. |
+| **Domain RAG Grounding** | Custom Python RAG Engine (`src/f1_knowledge.py`) | Parses user intent via entity recognition (drivers, teams, circuits, seasons) and injects live CSV/JSON facts into LLM prompts + powers local fallback. | Prevents generative hallucination on exact 2022–2026 race winners, Lusail 2026 27-lap stint caps, and 2026 Active Aero regulations. |
+| **Physics & Signal Processing** | `SciPy` (`gaussian_filter1d`), `NumPy`, `Pandas` | Curvature smoothing (`sigma=3.5`) across 25 GPS circuits, speed-to-distance physics integration, and strict `shift(1)` rolling windows. | Eliminates GPS coordinate jitter for smooth 60 FPS cornering physics and prevents temporal data leakage during feature generation. |
+| **Official Data Ingestion** | `Jolpi/Ergast API`, `OpenF1 API`, `FastF1` | Curates **2,322 historical race rows (2022–2026 Rd 22 Qatar)**, genuine **FP1–FP3 OpenF1 telemetry (22 rounds of 2026 & 17 rounds of 2025)**, and **25 track coordinate maps**. | Guarantees authentic ground-truth benchmarks rather than synthetic mock tables. |
+| **Interactive Visualization** | `Streamlit`, `Plotly`, `HTML5 Canvas / JS` | 4-tab dark pit-wall dashboard (`app.py`) + standalone 60-FPS 2D Replay Arena (`src/telemetry_visualizer.py`). | Delivers responsive telemetry charts and smooth multi-car racing animation directly in the browser without external game engines. |
+
+> **Stack Transparency Note:** While `xgboost` is commonly associated with tabular gradient boosting, PitWall AI implements boosted residual regression directly via `Scikit-Learn`'s `GradientBoostingRegressor`, avoiding extra native binary dependencies (`requirements.txt`) while maintaining deterministic cross-platform execution.
 
 ---
 
-## 5. Technology Stack
-- **Core Language:** Python 3.10+
-- **Machine Learning & Analytics:** Scikit-Learn, Pandas, NumPy, Scipy
-- **Motorsport Data:** FastF1 API, official transponder timing dataset
-- **Generative AI:** Google Gemini API (`google-genai`)
-- **Frontend & Visualization:** Streamlit, HTML5 Canvas, Plotly
+## 4. Proposed Objectives & Measurable Targets
+
+1. **Ground-Truth Data Curation:** Ingest and clean at least 2,200+ official Grand Prix entries spanning the 2022–2026 seasons alongside genuine OpenF1 Free Practice (FP1–FP3) classifications and official GPS track coordinates across the full 2026 calendar. *(Surpassed: **2,322 race entries** through Round 22 Qatar GP, **25 official GPS track polygons**, **22/22 rounds** of 2026 FP1–FP3 telemetry.)*
+2. **Leak-Free Predictive ML Engine:** Engineer time-aware features (`shift(1)` historical lookbacks) and achieve **≥85% Top-3 Podium Classification Accuracy** on unseen holdout 2026 race data with explainable feature importance. *(Achieved: **89.26% Top-3 Accuracy** across 484 unseen 2026 driver-race test samples.)*
+3. **Grounded Generative Chief Strategist:** Integrate Google Gemini 2.5 Flash backed by custom F1 RAG retrieval to provide both automated session debriefs and conversational Q&A covering GP, Qualifying, and Free Practice with offline fault tolerance.
+4. **Authentic 60-FPS 2D Telemetry Replay:** Deliver an interactive browser-based 2D replay canvas synchronizing lap progression, driver gaps, tyre compounds, DRS state, RPM shift lights, gear, speed (`km/h`), throttle, and braking traces across Race Day, Qualifying (`Q1–Q3`), and Practice (`FP1–FP3`).
 
 ---
 
-## 6. Work Plan & Milestone Schedule
-- **Milestone 1 (Days 1–3):** Problem definition, data harvesting, proposal submission.
-- **Milestone 2 (Days 4–7):** Feature engineering, ML model training, cross-validation, and metric evaluation.
-- **Milestone 3 (Days 8–10):** Standalone 2D replay arena, HTML5/Canvas telemetry engine, and Gemini AI integration.
-- **Milestone 4 (Days 11–14):** UI polish, testing, presentation slides, reflection report, and demo video recording.
+## 5. System Architecture Diagram
+
+![PitWall AI System Architecture](screenshots/fig_system_architecture.png)
+
+*Figure 1: End-to-End Dual-AI System Architecture illustrating API ingestion (`Jolpi/Ergast`, `OpenF1`, `FastF1`), leak-free `Pandas`/`NumPy`/`SciPy` preprocessing, the `RandomForest` + `GradientBoosting` ensemble, the `f1_knowledge.py` + `Gemini 2.5 Flash` RAG strategist, and the 4-tab `Streamlit` + `HTML5 Canvas` interface.*
+
+---
+
+## 6. Target Users, Scope & Two-Week Hackathon Schedule
+
+### 6.1 Scope & Target Users
+- **Motorsports Analysts & Engineering Students:** Quantitative pre-race sensitivity testing (rain risk toggle, qualifying pace vs race-pace feature weight auditing, rolling constructor momentum tracking).
+- **Interactive Strategy Enthusiasts & Fans:** Visual exploration of real 2026 FP1–FP3 lap benchmarks, Q1–Q3 cutoff predictions, 2D flying-lap & Grand Prix replays, and conversational Q&A with PitWall F1 AI.
+
+### 6.2 Two-Week Mini AI Hackathon Implementation Plan
+
+| Phase | Timeline | Key Deliverables & Milestones | Status |
+| :--- | :--- | :--- | :--- |
+| **Phase 1: Data & Track Pipeline** | Days 1–3 | Harvest 2022–2026 historical results (`harvest_f1_data.py`), normalize 25 FIA GPS polygons (`circuits.py`), build persistent CSV/JSON caches. | Completed |
+| **Phase 2: Feature Engineering & ML** | Days 4–6 | Implement `shift(1)` rolling averages in `data_engine.py`; train & validate `RandomForestClassifier` + `GradientBoostingRegressor` in `model_engine.py`. | Completed |
+| **Phase 3: Dual-AI & RAG Chatbot** | Days 7–9 | Build `f1_knowledge.py` encyclopaedic RAG index + integrate `gemini-2.5-flash` & offline specialist engine in `ai_strategist.py`. | Completed |
+| **Phase 4: 2D Arena & OpenF1 FP1–FP3** | Days 10–12 | Engineer 60-FPS HTML5 Canvas Race & Flying-Lap Replay (`telemetry_visualizer.py`), real OpenF1 FP1–FP3 tabs (`fp_engine.py`), and `season_simulator.py`. | Completed |
+| **Phase 5: Verification & Documentation** | Days 13–14 | Verify Round 22 Qatar GP (`2026-11-29`) integration, resolve `is_rain` regression bug, capture empirical screenshots, and finalize report & 5-slide deck. | Completed |

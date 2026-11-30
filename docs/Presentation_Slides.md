@@ -1,51 +1,57 @@
 # PitWall AI: 5-Slide Presentation Deck
-## Course: SDT 2143 Artificial Intelligence in Modern Computing
-### Theme: AI for Problem Solving (15 Marks | CLO 3, PO 4)
+**Course:** SDT 2143 — Artificial Intelligence in Modern Computing  
+**Assessment Task:** Mini AI Hackathon (Presentation & Demo — 15 Marks | CLO 3, PO 4 | Max 5 Slides)  
+**Theme:** AI for Problem Solving  
+**Academic Period:** July 2026 | **Institution:** German-Malaysian Institute (GMI)  
+**Examiner:** AININ SOFIYA HISHAM | **Program / Group:** SWE / 7  
 
 ---
 
-### Slide 1: Title & Overview
-- **Project Title:** PitWall AI: Formula 1 Race Outcome Predictor & Strategy Replay
-- **Course & Code:** SDT 2143 Artificial Intelligence in Modern Computing
-- **Academic Period:** July 2026 | German-Malaysian Institute (GMI)
-- **Theme:** AI for Problem Solving
-- **Team Members:** [Student Name 1 (ID), Student Name 2 (ID), Student Name 3 (ID)]
-- **Tagline:** Turning high-frequency motorsport telemetry into predictive intelligence and real-time tactical reasoning.
+### Slide 1: Title & Project Identity
+- **Project Title:** PitWall AI — Formula 1 Outcome Predictor, FP1–FP3 Analyzer & 2D Strategy Replay
+- **Course & Code:** SDT 2143 Artificial Intelligence in Modern Computing (`Mini AI Hackathon`)
+- **Theme:** AI for Problem Solving (`July 2026 | German-Malaysian Institute`)
+- **Team Members:**
+  1. **MUHAMMAD FAIZ ADHAM BIN MAHAZAMIL**
+  2. **NIK MUHAMMAD FIRAS AMZAR BIN NARMIAZRUL**
+- **Repository & Video Demo:**
+  - GitHub: `https://github.com/faizzadham/pitwall-ai` (`streamlit run app.py` -> `http://localhost:8501`)
+  - Demo Video: `https://jumpshare.com/folder/vrZY1pJ2UIaLIsNxoSag`
 
 ---
 
-### Slide 2: Problem Statement & Value Proposition
-- **The Challenge:** Formula 1 race outcomes are governed by volatile, multi-variable interactions (qualifying grid position, tire thermal degradation, circuit aerodynamic efficiency, and weather fluctuations).
-- **The Gap:** Conventional predictions rely on pundit guesswork or static historical head-to-heads without integrating high-frequency physics telemetry or explainable reasoning.
-- **Our Value Proposition:** A unified Dual-AI platform that bridges quantitative machine learning (predicting finishing hierarchy with 89.3% Top-3 accuracy) with Generative AI (translating data vectors into Chief Race Engineer tactical briefings).
+### Slide 2: Problem Statement & Dual-AI Value Proposition
+- **Real-World Computing Challenge:** Predicting Formula 1 outcomes before race start involves non-linear coupling across qualifying grid order, circuit aerodynamic downforce (`Monza` low drag vs `Lusail Qatar` `0.80` downforce), tyre thermal cliffs (e.g., Qatar 27-lap max stint rule), mid-season constructor upgrades, and track weather.
+- **The Analytical Gap:** Conventional commentary relies on subjective guesswork while raw API timing feeds (`OpenF1` / `Ergast` / `FastF1`) cannot easily be synthesized by analysts into calibrated win probabilities and tactical strategy.
+- **Our Value Proposition (Dual-AI Integration):**
+  1. **Supervised Tabular ML (`Scikit-Learn`):** Predicts Top-3 Podium probabilities (**89.26% holdout accuracy**) and continuous finishing order across `2,322` race entries (`2022–2026`).
+  2. **Retrieval-Augmented Generative AI (`Gemini 2.5 Flash` + `f1_knowledge.py`):** Translates quantitative outputs into Chief Race Engineer tactical briefings and grounded Team Radio Q&A.
 
 ---
 
-### Slide 3: AI Architecture & Technical Methodology
-- **Data Pipeline:** FastF1 Python API + official transponder GPS coordinates across 24 Grand Prix tracks + 2,278 historical race records (2022–2026).
-- **Feature Engineering:** Driver rolling finishing form (last 5 races), constructor points momentum (last 3 races), qualifying pace delta, circuit downforce index, and rain contingencies.
-- **Machine Learning Engine:** Dual-head ensemble:
-  - Random Forest Classifier for Podium & Winner probabilities.
-  - Gradient Boosting Regressor for continuous finishing rank positions.
-- **Generative AI Layer:** Google Gemini API configured as an expert Chief Race Strategist for tactical briefings and interactive Team Radio Q&A.
+### Slide 3: System Architecture & AI Justification
+![PitWall AI Dual-AI Architecture](screenshots/fig_system_architecture.png)
+- **Data Pipeline & Anti-Leakage:** `2,322` Grand Prix records (`2022–2026` through Round 22 Qatar GP), genuine **OpenF1 FP1–FP3** telemetry (`22` 2026 rounds, `17` 2025 rounds), and `25` official GPS circuits; time-series rolling form uses `shift(1)` lookbacks to prevent future leakage.
+- **Dual-Head ML Justification:** `RandomForestClassifier` (140 balanced trees) + `GradientBoostingRegressor` (120 trees) resist race-incident outliers better than Deep Neural Networks at `~2,300` rows while yielding transparent feature weights.
+- **Curvature Physics & RAG Grounding:** `SciPy gaussian_filter1d` (`sigma=3.5`) smooths track GPS splines for 60-FPS motion, while `src/f1_knowledge.py` injects live CSV/JSON race truth into Gemini 2.5 Flash prompts (with offline specialist fallback).
 
 ---
 
-### Slide 4: Interactive Prototype Showcase & 2D Telemetry Replay
-- **Streamlit Web Application:** Reactive, sleek F1-themed dark interface running live on `http://localhost:8501`.
-- **Standalone 2D Replay Arena (Inspired by `f1-race-replay`):**
-  - **Race Day:** Full 22-car simulation with starting grid launch, slipstream overtaking, lateral duel offsets, and live timing tower updates.
-  - **Qualifying & Practice:** Flying lap hot-lap arena with interactive Q1/Q2/Q3 & FP1/FP2/FP3 session selector, active driver cockpit card, digital stopwatch (`00:00.000`), micro-sector splits ($S_1, S_2, S_3$), and synchronized Speed/Gear/Throttle/Brake graphs with live DRS status.
-- **2026 Season Forecaster:** Simulates every remaining calendar round until the Abu Dhabi finale, projecting the World Drivers' and World Constructors' Champions.
+### Slide 4: Live Prototype Showcase (`http://localhost:8501`)
+- **Tab 1 — Multi-Session Outcome & OpenF1 FP1–FP3 Benchmark:**
+  - Real `FP1 -> FP2 -> FP3` classifications, long-run race stint pace, and speed traps (`data/real_practice_cache.json`).
+  - Live Qatar Round 22 proof (`01_qatar_race_prediction.png`): Predicted Winner **ANT (68.6%) — 100% HIT**, `2/3` Podium Overlap, `±2.09 pos` Race MAE.
+- **Tab 2 — Standalone 60-FPS 2D Replay Arena:**
+  - Full 22-car Race Day battles (`Gear`, `Speed`, `RPM`, shift LEDs, `Throttle/Brake`, `DRS`, FIA Timing Tower) plus Q1–Q3 / FP1–FP3 flying-lap replay across all 25 circuits.
+- **Tab 3 — PitWall F1 AI Strategist & Chatbot:**
+  - Instant Safety Car/VSC contingency protocols plus interactive Team Radio Q&A grounded in verified race history.
 
 ---
 
-### Slide 5: Performance Evaluation, Challenges & Future Roadmaps
-- **Model Performance:**
-  - **89.3% Top-3 Podium Accuracy** across test seasons.
-  - **1.82 Mean Absolute Error (MAE)** on final finishing positions.
-  - **Feature Importance:** Starting Grid (47.2%), Driver Rolling Form (28.4%), Constructor Momentum (17.8%).
-- **Key Challenges Overcome:**
-  - Mitigating cold-start FastF1 API latency using persistent SQLite disk caching.
-  - Synchronizing 60 FPS HTML5 Canvas physics with real-time audio/telemetry traces.
-- **Future Roadmaps:** Ingesting live WebSocket telemetry streams directly from F1 Live Timing during live broadcast sessions.
+### Slide 5: Empirical Validation, Challenges & Learning Outcomes
+![PitWall AI 2026 Validation & Feature Weights](screenshots/fig_ml_validation_2026.png)
+- **Quantitative Benchmark (`1,838` Train `2022–25` / `484` Unseen `2026` Test):**
+  - **Top-3 Classification Accuracy:** **89.26%** (`61.29%` Podium Precision) | **Model Test MAE:** **±3.51 positions**
+  - **2026 Season Empirical Performance (22 Rounds):** **50.0% Exact Winner Accuracy (`11/22`)**, **59.1% Podium Spot Hits (`39/66`)**, **±3.59 pos Mean MAE** (`±2.09` at Qatar R22)
+  - **Feature Weights:** Starting Grid (**50.30%**), Driver Form (**26.74%**), Constructor Momentum (**16.75%**), Downforce (**3.12%**), Tyre Deg (**3.08%**)
+- **Key Engineering Lessons Learned:** Resolved `predict_practice(is_rain=...)` API signature drift, cached OpenF1 sessions for sub-second startup, verified JS Canvas strings via Node.js, and prevented LLM hallucinations with deterministic RAG retrieval.
