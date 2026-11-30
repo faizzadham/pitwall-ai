@@ -421,7 +421,7 @@ with tab1:
                         st.markdown(f"**{t_key.upper()} Leader:** 🥇 **{top_s['Driver']} ({top_s['Name']}, {top_s['Constructor']})** — `{top_s['Best Lap']}` ({top_s['Laps']} laps)")
                         st.dataframe(single_df, width="stretch", height=450)
         else:
-            fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
+            fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2", is_rain=is_wet)
             fp_top = fp_df.iloc[0]
 
             st.markdown(f"""
@@ -893,7 +893,7 @@ with tab3:
                 "laps_completed": overall_chat_df["total_laps"]
             })
         else:
-            chat_fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
+            chat_fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2", is_rain=is_wet)
     except Exception:
         chat_fp_df = None
 

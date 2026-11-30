@@ -226,9 +226,11 @@ class F1Predictor:
         sprint_df["sprint_points"] = sprint_df["sprint_rank"].map(lambda r: pts_map.get(r, 0))
         return sprint_df
 
-    def predict_practice(self, starting_grid: list, circuit_info: dict, fp_session: str = "FP2") -> pd.DataFrame:
+    def predict_practice(self, starting_grid: list, circuit_info: dict, fp_session: str = "FP2", is_rain: bool = False) -> pd.DataFrame:
         """Simulates Free Practice telemetry benchmarks: Qualifying trim vs Long-run race pace."""
         base_lap_sec = (circuit_info.get("length_km", 5.0) / max(100.0, circuit_info.get("avg_speed_kmh", 220.0))) * 3600.0
+        if is_rain:
+            base_lap_sec += 9.5
         
         rows = []
         for rank, d in enumerate(starting_grid, start=1):
@@ -240,7 +242,8 @@ class F1Predictor:
             s2 = round(qual_trim_sec * 0.42, 3)
             s3 = round(qual_trim_sec * 0.27, 3)
             
-            speed_trap = round(circuit_info.get("avg_speed_kmh", 220.0) * 1.32 - (pos_factor * 4.0), 1)
+            speed_factor = 1.22 if is_rain else 1.32
+            speed_trap = round(circuit_info.get("avg_speed_kmh", 220.0) * speed_factor - (pos_factor * 4.0), 1)
 
             rows.append({
                 "driver": d["driver"],
