@@ -95,6 +95,12 @@ from src.telemetry_visualizer import (
     render_f1_replay_leaderboard
 )
 from src.ai_strategist import generate_ai_strategy_brief, answer_strategist_query
+from src.fp_engine import (
+    get_real_fp_for_event,
+    build_overall_fp_benchmark_df,
+    build_single_fp_session_df,
+    build_fp_sim_roster_from_real
+)
 from src.season_simulator import (
     SEASON_2026_CALENDAR,
     evaluate_season_2026_accuracy,
@@ -359,45 +365,84 @@ with tab1:
             st.dataframe(df_off_q, width="stretch", height=450)
 
     elif "Practice" in selected_session or "FP" in selected_session:
-        # ---------------- FREE PRACTICE (FP) ----------------
-        fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
-        fp_top = fp_df.iloc[0]
+        # ---------------- FREE PRACTICE (FP1 / FP2 / FP3) ----------------
+        real_fp_entry = get_real_fp_for_event(selected_season, selected_circuit_label, selected_round_num)
+        if real_fp_entry:
+            overall_df = build_overall_fp_benchmark_df(real_fp_entry)
+            fp_sess = real_fp_entry.get("sessions", {})
+            is_sprint_wknd = real_fp_entry.get("is_sprint_weekend", False)
+            fp_top = overall_df.iloc[0]
 
-        st.markdown(f"""
-        <div class="practice-banner">
-            🔧 <b>FREE PRACTICE BENCHMARK LEADER:</b> {fp_top['driver']} ({fp_top['team']}) — Flying Lap: <code>{fp_top['flying_lap_time']}</code>
-            <span style="float:right;">Laps Logged: {fp_top['laps_completed']}</span>
-        </div>
-        """, unsafe_allow_html=True)
+            st.markdown(f"""
+            <div class="practice-banner">
+                🔧 <b>OFFICIAL FREE PRACTICE BENCHMARK LEADER ({selected_season} {selected_circuit_label}):</b> {fp_top['driver']} ({fp_top['team']}) — Best Time: <code>{fp_top['best_time']}</code> ({fp_top['best_session']})
+                <span style="float:right;">Weekend Laps: {fp_top['total_laps']}</span>
+            </div>
+            """, unsafe_allow_html=True)
 
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("Top Flying Lap", f"{fp_top['flying_lap_time']}")
-        col2.metric("Race Stint Trim Pace", f"{fp_top['long_run_time']}")
-        col3.metric("Speed Trap (S1)", f"{fp_top['speed_trap_kmh']} km/h")
-        col4.metric("Circuit Downforce Level", f"{circuit_info.get('downforce_index', 0.6)*100:.0f}%")
+            if is_sprint_wknd:
+                st.info("⚡ **Official Sprint Weekend Format:** Only **FP1** and **Sprint Qualifying (SQ)** took place for this Grand Prix (no FP2 or FP3 under FIA Sprint rules).")
 
-        st.divider()
-        st.write(f"### 📋 Free Practice Telemetry & Run-Plan Classification")
-        disp_fp = fp_df[["fp_rank", "driver", "team", "flying_lap_time", "gap_to_p1", "long_run_time", "speed_trap_kmh", "laps_completed"]].copy()
-        disp_fp.columns = ["Rank", "Driver", "Team", "Flying Lap", "Gap to P1", "Long-Run Trim", "Speed Trap", "Laps"]
-        st.dataframe(disp_fp, width="stretch", height=420)
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric("Best Weekend Lap", f"{fp_top['best_time']}", f"Set in {fp_top['best_session']}")
+            col2.metric("Real Long-Run Stint Pace", f"{fp_top['long_run_time']}", f"{fp_top['driver']} Race Sim")
+            col3.metric("Speed Trap (Max)", f"{fp_top['Speed Trap']}", "Official Telemetry")
+            col4.metric("Circuit Downforce Level", f"{circuit_info.get('downforce_index', 0.6)*100:.0f}%")
 
-        # Official Formula1.com Free Practice Results
-        sess_json_fp, sess_meta_fp = load_2026_multi_session(selected_round_num)
-        if is_completed_2026_race and sess_json_fp and (sess_json_fp.get("fp3") or sess_json_fp.get("fp2") or sess_json_fp.get("fp1")):
             st.divider()
-            st.write(f"### 🌐 Official Formula1.com / OpenF1 2026 {sess_meta_fp['title']} Free Practice Results")
-            fp3_p1 = sess_json_fp.get("fp3", [{}])[0]
-            if fp3_p1:
-                st.success(f"🔧 **Official Practice Pacesetter (FP3):** **{fp3_p1.get('name', fp3_p1.get('driver'))} ({fp3_p1.get('driver')}, {fp3_p1.get('team')})** — Best Lap: `{fp3_p1.get('best_time', '-')}` ({fp3_p1.get('laps', 0)} laps)")
-            st.caption(sess_meta_fp["fp_note"])
-            fp_keys = [k for k in ["fp3", "fp2", "fp1"] if sess_json_fp.get(k)]
-            fp_tabs = st.tabs([f"🔧 {k.upper()} Classification" for k in fp_keys])
-            for fp_tab, fp_key in zip(fp_tabs, fp_keys):
-                with fp_tab:
-                    df_off_fp = pd.DataFrame(sess_json_fp[fp_key])
-                    df_off_fp.columns = ["Pos", "Driver", "Name", "Constructor", "Best Lap Time", "Gap to Leader", "Laps Completed"]
-                    st.dataframe(df_off_fp, width="stretch", height=430)
+            st.write("### 📋 Official Free Practice Classifications (FP1 ➔ FP2 ➔ FP3)")
+            st.caption("Genuine OpenF1 / FIA timing results across every practice session on the race calendar (flying lap, delta, real median long-run race stint trim, speed trap & laps completed).")
+
+            tab_labels = ["🏆 Overall FP1–FP3 Benchmark"]
+            tab_keys = ["overall"]
+            for fk, flbl in [("fp1", "🔧 FP1 Result"), ("fp2", "🔧 FP2 Result"), ("fp3", "🔧 FP3 Result"), ("sq", "⚡ Sprint Qualifying")]:
+                if fp_sess.get(fk):
+                    tab_labels.append(flbl)
+                    tab_keys.append(fk)
+
+            fp_tabs = st.tabs(tab_labels)
+            for t_obj, t_key in zip(fp_tabs, tab_keys):
+                with t_obj:
+                    if t_key == "overall":
+                        disp_all = overall_df[[
+                            "Rank", "driver", "name", "team", "best_time", "Gap to P1",
+                            "best_session", "fp1_time", "fp2_time", "fp3_time",
+                            "long_run_time", "Speed Trap", "total_laps"
+                        ]].copy()
+                        disp_all.columns = [
+                            "Rank", "Driver", "Name", "Constructor", "Best Lap", "Gap to P1",
+                            "Session", "FP1 Time", "FP2 Time", "FP3 Time",
+                            "Long-Run Pace", "Speed Trap", "Total Laps"
+                        ]
+                        st.dataframe(disp_all, width="stretch", height=460)
+                    else:
+                        single_df = build_single_fp_session_df(fp_sess[t_key])
+                        top_s = single_df.iloc[0]
+                        st.markdown(f"**{t_key.upper()} Leader:** 🥇 **{top_s['Driver']} ({top_s['Name']}, {top_s['Constructor']})** — `{top_s['Best Lap']}` ({top_s['Laps']} laps)")
+                        st.dataframe(single_df, width="stretch", height=450)
+        else:
+            fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
+            fp_top = fp_df.iloc[0]
+
+            st.markdown(f"""
+            <div class="practice-banner">
+                🔮 <b>PREDICTED FREE PRACTICE BENCHMARK (UPCOMING / ARCHIVE):</b> {fp_top['driver']} ({fp_top['team']}) — Flying Lap: <code>{fp_top['flying_lap_time']}</code>
+                <span style="float:right;">Laps Est: {fp_top['laps_completed']}</span>
+            </div>
+            """, unsafe_allow_html=True)
+
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric("Top Flying Lap (Pred)", f"{fp_top['flying_lap_time']}")
+            col2.metric("Race Stint Trim Pace", f"{fp_top['long_run_time']}")
+            col3.metric("Speed Trap (S1)", f"{fp_top['speed_trap_kmh']} km/h")
+            col4.metric("Circuit Downforce Level", f"{circuit_info.get('downforce_index', 0.6)*100:.0f}%")
+
+            st.divider()
+            st.write("### 📋 Projected Free Practice Telemetry & Run-Plan Classification")
+            st.info("🔮 Official practice telemetry is not yet available for upcoming future rounds or 2022 archive; displaying AI-projected practice simulation.")
+            disp_fp = fp_df[["fp_rank", "driver", "team", "flying_lap_time", "gap_to_p1", "long_run_time", "speed_trap_kmh", "laps_completed"]].copy()
+            disp_fp.columns = ["Rank", "Driver", "Team", "Flying Lap", "Gap to P1", "Long-Run Trim", "Speed Trap", "Laps"]
+            st.dataframe(disp_fp, width="stretch", height=420)
 
     else:
         # ---------------- RACE DAY ----------------
@@ -555,19 +600,23 @@ with tab2:
                         "speed": avg_speed + 14 - i * 1.2
                     })
             elif "Practice" in selected_session or "FP" in selected_session:
-                fp_sort = session_data.sort_values("grid_position")
-                for i, (_, r) in enumerate(fp_sort.head(22).iterrows()):
-                    fp_time = fmt_q_time(pole_base_sec + 1.4 + i * 0.16)
-                    sim_roster.append({
-                        "pos": i + 1,
-                        "driver": str(r["driver"]),
-                        "name": str(r.get("driver_name", r["driver"])),
-                        "team": str(r["team"]),
-                        "grid": int(r.get("grid_position", i + 1)),
-                        "finish": int(r.get("grid_position", i + 1)),
-                        "gap": fp_time,
-                        "speed": avg_speed + 4 - i * 1.0
-                    })
+                real_fp_hist = get_real_fp_for_event(selected_season, selected_circuit_label)
+                if real_fp_hist:
+                    sim_roster = build_fp_sim_roster_from_real(real_fp_hist, circuit_info)
+                else:
+                    fp_sort = session_data.sort_values("grid_position")
+                    for i, (_, r) in enumerate(fp_sort.head(22).iterrows()):
+                        fp_time = fmt_q_time(pole_base_sec + 1.4 + i * 0.16)
+                        sim_roster.append({
+                            "pos": i + 1,
+                            "driver": str(r["driver"]),
+                            "name": str(r.get("driver_name", r["driver"])),
+                            "team": str(r["team"]),
+                            "grid": int(r.get("grid_position", i + 1)),
+                            "finish": int(r.get("grid_position", i + 1)),
+                            "gap": fp_time,
+                            "speed": avg_speed + 4 - i * 1.0
+                        })
             else: # Race Day
                 r_sort = session_data.sort_values("final_position")
                 for i, (_, r) in enumerate(r_sort.head(22).iterrows()):
@@ -647,7 +696,7 @@ with tab2:
             except Exception:
                 pass
 
-        # Fallback for other completed 2026 rounds (1-20)
+        # Fallback & all-calendar real Free Practice integration for completed 2026 rounds (Rounds 1-22)
         if not sim_roster and not round_2026_data.empty:
             if "Qualifying" in selected_session:
                 q_sort = round_2026_data.sort_values("grid_position")
@@ -665,19 +714,23 @@ with tab2:
                         "speed": avg_speed + 12 - i * 1.3
                     })
             elif "Practice" in selected_session or "FP" in selected_session:
-                fp_sort = round_2026_data.sort_values("grid_position")
-                for i, (_, r) in enumerate(fp_sort.head(22).iterrows()):
-                    fp_time = fmt_q_time(pole_base_sec + 1.3 + i * 0.15)
-                    sim_roster.append({
-                        "pos": i + 1,
-                        "driver": str(r["driver"]),
-                        "name": str(r.get("driver_name", r["driver"])),
-                        "team": str(r["team"]),
-                        "grid": int(r.get("grid_position", i + 1)),
-                        "finish": int(r.get("grid_position", i + 1)),
-                        "gap": fp_time,
-                        "speed": avg_speed + 3 - i * 1.0
-                    })
+                real_fp_26 = get_real_fp_for_event(selected_season, selected_circuit_label, selected_round_num)
+                if real_fp_26:
+                    sim_roster = build_fp_sim_roster_from_real(real_fp_26, circuit_info)
+                else:
+                    fp_sort = round_2026_data.sort_values("grid_position")
+                    for i, (_, r) in enumerate(fp_sort.head(22).iterrows()):
+                        fp_time = fmt_q_time(pole_base_sec + 1.3 + i * 0.15)
+                        sim_roster.append({
+                            "pos": i + 1,
+                            "driver": str(r["driver"]),
+                            "name": str(r.get("driver_name", r["driver"])),
+                            "team": str(r["team"]),
+                            "grid": int(r.get("grid_position", i + 1)),
+                            "finish": int(r.get("grid_position", i + 1)),
+                            "gap": fp_time,
+                            "speed": avg_speed + 3 - i * 1.0
+                        })
             else:
                 r_sort = round_2026_data.sort_values("final_position")
                 for i, (_, r) in enumerate(r_sort.head(22).iterrows()):
@@ -826,20 +879,19 @@ with tab3:
     except Exception:
         chat_q_df = None
     try:
-        if sess_json_chat and sess_json_chat.get("fp3"):
-            fp_rows_real = []
-            for item in sess_json_chat["fp3"]:
-                fp_rows_real.append({
-                    "fp_rank": item["pos"],
-                    "driver": item["driver"],
-                    "team": item["team"],
-                    "flying_lap_time": item.get("best_time", "-"),
-                    "gap_to_p1": item.get("gap", "LEADER" if item["pos"] == 1 else "-"),
-                    "long_run_time": item.get("best_time", "-"),
-                    "speed_trap_kmh": round(circuit_info.get("avg_speed_kmh", 240.0) + 60.0 - item["pos"] * 0.8, 1),
-                    "laps_completed": item.get("laps", 20)
-                })
-            chat_fp_df = pd.DataFrame(fp_rows_real)
+        real_fp_chat = get_real_fp_for_event(selected_season, selected_circuit_label, selected_round_num)
+        if real_fp_chat:
+            overall_chat_df = build_overall_fp_benchmark_df(real_fp_chat)
+            chat_fp_df = pd.DataFrame({
+                "fp_rank": overall_chat_df["Rank"],
+                "driver": overall_chat_df["driver"],
+                "team": overall_chat_df["team"],
+                "flying_lap_time": overall_chat_df["best_time"],
+                "gap_to_p1": overall_chat_df["Gap to P1"],
+                "long_run_time": overall_chat_df["long_run_time"],
+                "speed_trap_kmh": overall_chat_df["speed_trap_kmh"],
+                "laps_completed": overall_chat_df["total_laps"]
+            })
         else:
             chat_fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
     except Exception:
@@ -968,7 +1020,7 @@ with tab3:
 with tab4:
     st.write("### 📈 Machine Learning Justification & Validation Metrics")
     st.markdown("""
-    Under **CLO 3 / PO 4**, this section provides quantitative justification of the AI algorithms, 
+    This section provides quantitative justification of the AI algorithms, 
     demonstrating how data analysis addresses the real-world sports prediction challenge.
     """)
 

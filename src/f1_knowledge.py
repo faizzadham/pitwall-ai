@@ -724,6 +724,20 @@ def query_historical_race_data(
             r_lines = "\n".join([f"* **P{x['pos']}: {x['driver']} ({x['name']}, {x['team']})** — Grid P{x['grid']} | Time/Gap: `{x['time']}`" for x in r_top])
             return f"### 🏁 2026 Las Vegas GP — Official Race Classification\n{r_lines}"
 
+        # Real OpenF1 Free Practice lookup for any race calendar (2023-2026)
+        if circuits_found and any(k in q_lower for k in ["fp1", "fp2", "fp3", "practice", "free practice"]):
+            from src.fp_engine import get_real_fp_for_event
+            yr = seasons_found[0] if seasons_found else 2026
+            circ_lbl = circuits_found[0]
+            real_fp = get_real_fp_for_event(yr, circ_lbl)
+            if real_fp and real_fp.get("sessions"):
+                sess_dict = real_fp["sessions"]
+                target_k = "fp1" if "fp1" in q_lower else ("fp2" if "fp2" in q_lower else ("fp3" if "fp3" in q_lower else ("fp3" if sess_dict.get("fp3") else ("fp2" if sess_dict.get("fp2") else "fp1"))))
+                rows = sess_dict.get(target_k) or sess_dict.get("fp1", [])
+                if rows:
+                    lines = "\n".join([f"* **P{x['pos']}: {x['driver']} ({x['name']}, {x['team']})** — Best: `{x['best_time']}` ({x['gap']}) | Long-Run: `{x['long_run_time']}` | Trap: `{x['speed_trap_kmh']} km/h` ({x['laps']} laps)" for x in rows[:5]])
+                    return f"### 🔧 {yr} {circ_lbl} — Official {target_k.upper()} Classification\n{lines}"
+
         # General CSV lookup for specific season + circuit
         if seasons_found and circuits_found:
             yr = seasons_found[0]

@@ -2159,12 +2159,12 @@ def build_f1_session_replay_html(
                 sessions_dict["FP2"] = fmt_sec(fp2_val)
                 sessions_dict["FP3"] = fmt_sec(fp3_val)
         
-        # Best lap time across sessions
-        active_sess = "Q3" if (is_quali and sessions_dict.get("Q3") not in [None, "DNQ", "-"]) else (
-            "Q2" if (is_quali and sessions_dict.get("Q2") not in [None, "DNQ", "-"]) else (
-                "Q1" if is_quali else "FP3"
-            )
-        )
+        # Best available session across Q3->Q2->Q1 (Qualifying) or FP3->FP2->FP1 (Practice)
+        invalid_vals = {None, "DNQ", "-", "—", ""}
+        if is_quali:
+            active_sess = next((k for k in ["Q3", "Q2", "Q1"] if sessions_dict.get(k) not in invalid_vals), "Q1")
+        else:
+            active_sess = next((k for k in ["FP3", "FP2", "FP1"] if sessions_dict.get(k) not in invalid_vals), "FP1")
         best_time_str = sessions_dict.get(active_sess, list(sessions_dict.values())[0] if sessions_dict else fmt_sec(base_lap_sec))
         best_time_sec = parse_time_to_sec(best_time_str)
         if best_time_sec <= 0:
