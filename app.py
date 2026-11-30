@@ -104,6 +104,34 @@ from src.season_simulator import (
 # Load historical database
 hist_df = get_latest_dataset()
 
+SPECIAL_2026_SESSION_FILES = {
+    21: {
+        "file": "data/las_vegas_2026_sessions.json",
+        "title": "Las Vegas",
+        "url": "https://www.formula1.com/en/results/2026/races/1300/las-vegas/race-result",
+        "qualifying_url": "https://www.formula1.com/en/results/2026/races/1300/las-vegas/qualifying",
+        "fp_note": "Official Free Practice timings and lap counts from Las Vegas Strip Circuit:"
+    },
+    22: {
+        "file": "data/qatar_2026_sessions.json",
+        "title": "Qatar",
+        "url": "https://www.formula1.com/en/results/2026/races/1301/qatar/race-result",
+        "qualifying_url": "https://www.formula1.com/en/results/2026/races/1301/qatar/qualifying",
+        "fp_note": "Official Free Practice timings and lap counts (FP1, FP2 & FP3) from Lusail International Circuit:"
+    }
+}
+
+def load_2026_multi_session(round_num: int):
+    """Loads multi-session (FP/Quali/Race) JSON data for rich concluded 2026 rounds."""
+    meta = SPECIAL_2026_SESSION_FILES.get(round_num)
+    if meta and os.path.exists(meta["file"]):
+        try:
+            with open(meta["file"], "r", encoding="utf-8") as f:
+                return json.load(f), meta
+        except Exception:
+            pass
+    return None, None
+
 # Map each circuit in CIRCUITS to matching historical race names
 circuit_to_races = defaultdict(list)
 for c in sorted(hist_df["circuit"].dropna().unique()):
@@ -133,6 +161,9 @@ operation_mode = st.sidebar.radio(
 )
 
 all_circuit_labels = list(CIRCUITS.keys())
+selected_round_num = None
+actual_w = None
+actual_team = None
 
 if "Next Race" in operation_mode:
     selected_season = 2026
@@ -141,8 +172,9 @@ if "Next Race" in operation_mode:
         f"Round {r['round']}: {r['flag']} {r['race_name']}"
         for r in SEASON_2026_CALENDAR
     ]
-    # Default to Round 1 or Round 5
-    default_round_idx = 0
+    # Default to latest concluded 2026 round (Qatar Round 22)
+    rounds_2026_avail = hist_df[hist_df["season"] == 2026]["round"].dropna()
+    default_round_idx = max(0, int(rounds_2026_avail.max()) - 1) if not rounds_2026_avail.empty else 0
     selected_round_str = st.sidebar.selectbox(
         "📍 Select Next Upcoming Race (2026)",
         cal_options,
@@ -315,20 +347,16 @@ with tab1:
             st.dataframe(display_q, width="stretch", height=430)
 
         # Official Formula1.com Qualifying Results
-        if selected_round_num == 21 and is_completed_2026_race and os.path.exists("data/las_vegas_2026_sessions.json"):
-            try:
-                with open("data/las_vegas_2026_sessions.json", "r") as f:
-                    lv_sessions = json.load(f)
-                lv_q = lv_sessions.get("qualifying", [])
-                if lv_q:
-                    st.divider()
-                    st.write("### 🌐 Official Formula1.com 2026 Las Vegas Qualifying Results")
-                    st.caption("Official Qualifying session classification (Q1 / Q2 / Q3 lap times and grid penalty allocations) from https://www.formula1.com/en/results/2026/races/1300/las-vegas/qualifying:")
-                    df_lv_q = pd.DataFrame(lv_q)
-                    df_lv_q.columns = ["Pos", "Driver", "Name", "Constructor", "Q1 Time", "Q2 Time", "Q3 Time", "Grid Penalty / Start Pos"]
-                    st.dataframe(df_lv_q, width="stretch")
-            except Exception:
-                pass
+        sess_json_q, sess_meta_q = load_2026_multi_session(selected_round_num)
+        if is_completed_2026_race and sess_json_q and sess_json_q.get("qualifying"):
+            st.divider()
+            st.write(f"### 🌐 Official Formula1.com 2026 {sess_meta_q['title']} Qualifying Results")
+            q_pole = sess_json_q["qualifying"][0]
+            st.success(f"⏱️ **Official Pole Position:** **{q_pole['name']} ({q_pole['driver']}, {q_pole['team']})** — Best Q3 Lap: `{q_pole.get('q3', '-')}` ({q_pole.get('grid_penalty', 'Pole')})")
+            st.caption(f"Official Qualifying session classification (Q1 / Q2 / Q3 lap times and grid penalty allocations) from {sess_meta_q['qualifying_url']}:")
+            df_off_q = pd.DataFrame(sess_json_q["qualifying"])
+            df_off_q.columns = ["Pos", "Driver", "Name", "Constructor", "Q1 Time", "Q2 Time", "Q3 Time", "Grid Penalty / Start Pos"]
+            st.dataframe(df_off_q, width="stretch", height=450)
 
     elif "Practice" in selected_session or "FP" in selected_session:
         # ---------------- FREE PRACTICE (FP) ----------------
@@ -355,20 +383,21 @@ with tab1:
         st.dataframe(disp_fp, width="stretch", height=420)
 
         # Official Formula1.com Free Practice Results
-        if selected_round_num == 21 and is_completed_2026_race and os.path.exists("data/las_vegas_2026_sessions.json"):
-            try:
-                with open("data/las_vegas_2026_sessions.json", "r") as f:
-                    lv_sessions = json.load(f)
-                lv_fp3 = lv_sessions.get("fp3", [])
-                if lv_fp3:
-                    st.divider()
-                    st.write("### 🌐 Official Formula1.com 2026 Las Vegas Free Practice Results (FP3 & FP2)")
-                    st.caption("Official Free Practice timings and lap counts from Las Vegas Strip Circuit:")
-                    df_lv_fp = pd.DataFrame(lv_fp3)
-                    df_lv_fp.columns = ["Pos", "Driver", "Name", "Constructor", "Best Lap Time", "Gap to Leader", "Laps Completed"]
-                    st.dataframe(df_lv_fp, width="stretch")
-            except Exception:
-                pass
+        sess_json_fp, sess_meta_fp = load_2026_multi_session(selected_round_num)
+        if is_completed_2026_race and sess_json_fp and (sess_json_fp.get("fp3") or sess_json_fp.get("fp2") or sess_json_fp.get("fp1")):
+            st.divider()
+            st.write(f"### 🌐 Official Formula1.com / OpenF1 2026 {sess_meta_fp['title']} Free Practice Results")
+            fp3_p1 = sess_json_fp.get("fp3", [{}])[0]
+            if fp3_p1:
+                st.success(f"🔧 **Official Practice Pacesetter (FP3):** **{fp3_p1.get('name', fp3_p1.get('driver'))} ({fp3_p1.get('driver')}, {fp3_p1.get('team')})** — Best Lap: `{fp3_p1.get('best_time', '-')}` ({fp3_p1.get('laps', 0)} laps)")
+            st.caption(sess_meta_fp["fp_note"])
+            fp_keys = [k for k in ["fp3", "fp2", "fp1"] if sess_json_fp.get(k)]
+            fp_tabs = st.tabs([f"🔧 {k.upper()} Classification" for k in fp_keys])
+            for fp_tab, fp_key in zip(fp_tabs, fp_keys):
+                with fp_tab:
+                    df_off_fp = pd.DataFrame(sess_json_fp[fp_key])
+                    df_off_fp.columns = ["Pos", "Driver", "Name", "Constructor", "Best Lap Time", "Gap to Leader", "Laps Completed"]
+                    st.dataframe(df_off_fp, width="stretch", height=430)
 
     else:
         # ---------------- RACE DAY ----------------
@@ -470,19 +499,16 @@ with tab1:
             st.dataframe(display_df, width="stretch", height=430)
 
             # Official Formula1.com Race Results Table
-            if selected_round_num == 21 and is_completed_2026_race and os.path.exists("data/las_vegas_2026_sessions.json"):
-                try:
-                    with open("data/las_vegas_2026_sessions.json", "r") as f:
-                        lv_sessions = json.load(f)
-                    lv_race = lv_sessions.get("race", [])
-                    if lv_race:
-                        with st.expander("🌐 View Official Formula1.com 2026 Las Vegas Grand Prix Classification"):
-                            st.caption("Official race results from https://www.formula1.com/en/results/2026/races/1300/las-vegas/race-result:")
-                            df_off_race = pd.DataFrame(lv_race)
-                            df_off_race.columns = ["Pos", "Car No.", "Driver", "Driver Name", "Constructor", "Laps", "Time / Gap", "Points", "Start Grid"]
-                            st.dataframe(df_off_race, width="stretch", height=380)
-                except Exception:
-                    pass
+            sess_json_r, sess_meta_r = load_2026_multi_session(selected_round_num)
+            if is_completed_2026_race and sess_json_r and sess_json_r.get("race"):
+                with st.expander(f"🌐 View Official Formula1.com 2026 {sess_meta_r['title']} Grand Prix Classification", expanded=(selected_round_num == 22)):
+                    st.caption(f"Official race results from {sess_meta_r['url']}:")
+                    strat_note = sess_json_r.get("meta", {}).get("strategy_notes")
+                    if strat_note:
+                        st.info(f"📋 **Official Strategy & Incident Brief:** {strat_note}")
+                    df_off_race = pd.DataFrame(sess_json_r["race"])
+                    df_off_race.columns = ["Pos", "Car No.", "Driver", "Driver Name", "Constructor", "Laps", "Time / Gap", "Points", "Start Grid"]
+                    st.dataframe(df_off_race, width="stretch", height=420)
 
 
 # ================= TAB 2: TELEMETRY & REPLAY =================
@@ -559,16 +585,16 @@ with tab2:
     elif is_completed_2026_race:
         sim_is_actual = True
         sim_source_badge = f"🟢 LIVE REPLAY: Official Formula 1 2026 Concluded Data (Rd {selected_round_num})"
-        # Check Las Vegas special multi-session data
-        if selected_round_num == 21 and os.path.exists("data/las_vegas_2026_sessions.json"):
+        # Check multi-session JSON data (Las Vegas Rd 21, Qatar Rd 22)
+        sess_json_2d, _ = load_2026_multi_session(selected_round_num)
+        if sess_json_2d:
             try:
-                with open("data/las_vegas_2026_sessions.json", "r") as f:
-                    lv_sessions = json.load(f)
-                if "Qualifying" in selected_session and "qualifying" in lv_sessions:
-                    for item in lv_sessions["qualifying"][:22]:
+                if "Qualifying" in selected_session and "qualifying" in sess_json_2d:
+                    for item in sess_json_2d["qualifying"][:22]:
                         q1_t = item.get("q1", fmt_q_time(pole_base_sec + 0.85))
                         q2_t = item.get("q2", "DNQ" if item["pos"] > 15 else fmt_q_time(pole_base_sec + 0.38))
                         q3_t = item.get("q3", "DNQ" if item["pos"] > 10 else fmt_q_time(pole_base_sec))
+                        best_q = q3_t if q3_t not in [None, "DNQ", "-"] else (q2_t if q2_t not in [None, "DNQ", "-"] else q1_t)
                         sim_roster.append({
                             "pos": item["pos"],
                             "driver": item["driver"],
@@ -576,34 +602,38 @@ with tab2:
                             "team": item["team"],
                             "grid": item["pos"],
                             "finish": item["pos"],
-                            "gap": item.get("q3", item.get("q2", fmt_q_time(pole_base_sec + (item["pos"]-1)*0.13))),
-                            "speed": 350.5 - (item["pos"] - 1) * 1.4,
+                            "gap": best_q,
+                            "speed": (avg_speed + 18.0) - (item["pos"] - 1) * 1.3,
                             "sessions": {
                                 "Q1": q1_t,
                                 "Q2": q2_t,
                                 "Q3": q3_t
                             }
                         })
-                elif ("Practice" in selected_session or "FP" in selected_session) and "fp3" in lv_sessions:
-                    fp2_map = {x["driver"]: x.get("best_time") for x in lv_sessions.get("fp2", [])}
-                    for item in lv_sessions["fp3"][:22]:
+                elif ("Practice" in selected_session or "FP" in selected_session) and "fp3" in sess_json_2d:
+                    fp1_map = {x["driver"]: x.get("best_time") for x in sess_json_2d.get("fp1", [])}
+                    fp2_map = {x["driver"]: x.get("best_time") for x in sess_json_2d.get("fp2", [])}
+                    has_real_fp1 = bool(fp1_map)
+                    for item in sess_json_2d["fp3"][:22]:
+                        drv_code = item["driver"]
+                        fp1_val = fp1_map.get(drv_code, "DNQ") if has_real_fp1 else fmt_q_time(pole_base_sec + 2.10 + (item["pos"] - 1) * 0.14)
                         sim_roster.append({
                             "pos": item["pos"],
-                            "driver": item["driver"],
-                            "name": item.get("name", item["driver"]),
+                            "driver": drv_code,
+                            "name": item.get("name", drv_code),
                             "team": item["team"],
                             "grid": item["pos"],
                             "finish": item["pos"],
-                            "gap": item.get("best_time", fmt_q_time(pole_base_sec + 1.2 + (item["pos"]-1)*0.15)),
-                            "speed": 346.0 - (item["pos"] - 1) * 1.6,
+                            "gap": item.get("best_time", fmt_q_time(pole_base_sec + 1.2 + (item["pos"] - 1) * 0.15)),
+                            "speed": (avg_speed + 12.0) - (item["pos"] - 1) * 1.4,
                             "sessions": {
-                                "FP1": fmt_q_time(pole_base_sec + 2.10 + (item["pos"]-1)*0.14),
-                                "FP2": fp2_map.get(item["driver"], fmt_q_time(pole_base_sec + 1.20 + (item["pos"]-1)*0.12)),
-                                "FP3": item.get("best_time", fmt_q_time(pole_base_sec + 0.50 + (item["pos"]-1)*0.10))
+                                "FP1": fp1_val,
+                                "FP2": fp2_map.get(drv_code, fmt_q_time(pole_base_sec + 1.20 + (item["pos"] - 1) * 0.12)),
+                                "FP3": item.get("best_time", fmt_q_time(pole_base_sec + 0.50 + (item["pos"] - 1) * 0.10))
                             }
                         })
-                elif "race" in lv_sessions:
-                    for item in lv_sessions["race"][:22]:
+                elif "race" in sess_json_2d:
+                    for item in sess_json_2d["race"][:22]:
                         sim_roster.append({
                             "pos": item["pos"],
                             "driver": item["driver"],
@@ -612,7 +642,7 @@ with tab2:
                             "grid": int(item.get("grid", item["pos"])),
                             "finish": int(item["pos"]),
                             "gap": item["time"],
-                            "speed": 350.5 if item["driver"] == "VER" else 348.0 - (item["pos"] - 1) * 1.2
+                            "speed": (avg_speed + 15.0) - (item["pos"] - 1) * 1.2
                         })
             except Exception:
                 pass
@@ -775,13 +805,43 @@ with tab3:
     st.write("### 🤖 PitWall F1 AI — Formula 1 Specialist Chatbot")
     st.caption("Like Gemini, deeply niched toward Formula 1: ask anything about Grand Prix rules, Qualifying (Q1–Q3), Free Practice (FP1–FP3), 2026 Active Aero regulations, Pirelli tires, team strategies, track comparisons, or 2022–2026 historical race results.")
 
-    # Calculate session-specific data for AI context
+    # Calculate session-specific data for AI context (prefer genuine 2026 official session JSON when concluded)
+    sess_json_chat, _ = load_2026_multi_session(selected_round_num) if is_completed_2026_race else (None, None)
     try:
-        chat_q_df = predictor.predict_qualifying(active_grid, circuit_info, is_rain=is_wet)
+        if sess_json_chat and sess_json_chat.get("qualifying"):
+            q_rows_real = []
+            for item in sess_json_chat["qualifying"]:
+                best_t = item.get("q3") if item.get("q3") not in [None, "DNQ", "-"] else (item.get("q2") if item.get("q2") not in [None, "DNQ", "-"] else item.get("q1"))
+                q_rows_real.append({
+                    "q_rank": item["pos"],
+                    "driver": item["driver"],
+                    "team": item["team"],
+                    "lap_time": best_t,
+                    "gap_to_pole": "POLE" if item["pos"] == 1 else item.get("grid_penalty", f"P{item['pos']}"),
+                    "phase": "🟢 Q3 Shootout" if item["pos"] <= 10 else ("🟡 Eliminated Q2" if item["pos"] <= 16 else "🔴 Eliminated Q1")
+                })
+            chat_q_df = pd.DataFrame(q_rows_real)
+        else:
+            chat_q_df = predictor.predict_qualifying(active_grid, circuit_info, is_rain=is_wet)
     except Exception:
         chat_q_df = None
     try:
-        chat_fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
+        if sess_json_chat and sess_json_chat.get("fp3"):
+            fp_rows_real = []
+            for item in sess_json_chat["fp3"]:
+                fp_rows_real.append({
+                    "fp_rank": item["pos"],
+                    "driver": item["driver"],
+                    "team": item["team"],
+                    "flying_lap_time": item.get("best_time", "-"),
+                    "gap_to_p1": item.get("gap", "LEADER" if item["pos"] == 1 else "-"),
+                    "long_run_time": item.get("best_time", "-"),
+                    "speed_trap_kmh": round(circuit_info.get("avg_speed_kmh", 240.0) + 60.0 - item["pos"] * 0.8, 1),
+                    "laps_completed": item.get("laps", 20)
+                })
+            chat_fp_df = pd.DataFrame(fp_rows_real)
+        else:
+            chat_fp_df = predictor.predict_practice(active_grid, circuit_info, fp_session="FP2")
     except Exception:
         chat_fp_df = None
 
@@ -934,27 +994,28 @@ with tab4:
         4. **Circuit Downforce & Degradation (~7%):** Specific car aeropack designs excel at either high downforce (Monaco/Hungaroring) or straightline efficiency (Monza/Spa).
         """)
 
-    st.divider()
-    st.write("### 🏁 2026 Season Real-World Accuracy Benchmark (Rounds 1–21)")
-    st.markdown("""
-    Direct empirical evaluation comparing **real official 2026 race results** against **PitWall AI pre-race predictions**, 
-    including the latest concluded **Round 21: Las Vegas Grand Prix** (November 21, 2026).
-    """)
-
     eval_2026 = evaluate_season_2026_accuracy(predictor)
     summary_2026 = eval_2026["summary"]
     rounds_2026_df = eval_2026["rounds_df"]
+    n_2026 = summary_2026.get("total_races", 22)
+
+    st.divider()
+    st.write(f"### 🏁 2026 Season Real-World Accuracy Benchmark (Rounds 1–{n_2026})")
+    st.markdown(f"""
+    Direct empirical evaluation comparing **real official 2026 race results** against **PitWall AI pre-race predictions**, 
+    including the latest concluded **Round {summary_2026.get('latest_round', 22)}: {summary_2026.get('latest_grand_prix', 'Qatar Grand Prix')}** (November 29, 2026).
+    """)
 
     b1, b2, b3, b4 = st.columns(4)
     b1.metric(
         "Winner Prediction Accuracy",
         f"{summary_2026.get('winner_accuracy_pct', 0)}%",
-        f"{summary_2026.get('winner_hits', 0)} / {summary_2026.get('total_races', 0)} Races Hit"
+        f"{summary_2026.get('winner_hits', 0)} / {n_2026} Races Hit"
     )
     b2.metric(
         "Podium Spot Precision",
         f"{summary_2026.get('podium_accuracy_pct', 0)}%",
-        f"{summary_2026.get('podium_hits', 37)} / {summary_2026.get('total_races', 21)*3} Spots"
+        f"{summary_2026.get('podium_hits', 0)} / {n_2026 * 3} Spots"
     )
     b3.metric(
         "Season Position MAE",
@@ -963,8 +1024,8 @@ with tab4:
     )
     b4.metric(
         "Latest Grand Prix",
-        f"Round {summary_2026.get('latest_round', 21)}: Vegas",
-        f"Winner: {summary_2026.get('latest_actual_winner', 'VER (Red Bull)')}"
+        f"Round {summary_2026.get('latest_round', 22)}: {summary_2026.get('latest_grand_prix', 'Qatar').replace(' Grand Prix', '')}",
+        f"Winner: {summary_2026.get('latest_actual_winner', 'ANT (Mercedes)')}"
     )
 
     # Interactive accuracy chart
@@ -979,8 +1040,8 @@ with tab4:
     ]].copy()
     st.dataframe(display_table, width="stretch", height=420)
 
-    # Highlight latest Las Vegas race
-    st.info(f"✨ **Latest Season Update (November 21, 2026):** In **Round 21 (Las Vegas Grand Prix)**, the real-world race was won by **Max Verstappen (Red Bull Racing)** from Pole, followed by **Lando Norris (McLaren)** in P2 and **Oscar Piastri (McLaren)** in P3 (Podium: VER, NOR, PIA). The AI model correctly captured the race pace and predicted the podium battle within a tight deviation.")
+    # Highlight latest Qatar race
+    st.info("✨ **Latest Season Update (November 29, 2026):** In **Round 22 (Qatar Grand Prix at Lusail)**, **Kimi Antonelli (Mercedes)** captured his 10th victory of the 2026 season (+31.476s gap & Fastest Lap `1:25.407`), leading a Mercedes 1-2 ahead of pole-sitter **George Russell (Mercedes, P2)** after Russell sustained floor debris damage. **Oscar Piastri (McLaren)** rounded out the podium in P3 ahead of Max Verstappen under Pirelli's mandatory 27-lap maximum stint / 2-stop limit.")
 
 
 st.sidebar.caption("SDT 2143 Final Assignment | July 2026")

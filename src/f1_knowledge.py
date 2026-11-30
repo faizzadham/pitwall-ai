@@ -14,10 +14,12 @@ from src.circuits import CIRCUITS, RACE_TO_CIRCUIT_MAP
 DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
 HIST_CSV = os.path.join(DATA_DIR, "f1_historical_processed.csv")
 LV_JSON = os.path.join(DATA_DIR, "las_vegas_2026_sessions.json")
+QATAR_JSON = os.path.join(DATA_DIR, "qatar_2026_sessions.json")
 
 _CACHED_HIST_DF = None
 _CACHED_HIST_MTIME = 0
 _CACHED_LV_DATA = None
+_CACHED_QATAR_DATA = None
 
 
 def get_hist_df() -> pd.DataFrame:
@@ -50,6 +52,21 @@ def get_las_vegas_data() -> dict:
         return {}
 
 
+def get_qatar_data() -> dict:
+    """Loads official Qatar 2026 Race, Qualifying, FP1, FP2, and FP3 data."""
+    global _CACHED_QATAR_DATA
+    if _CACHED_QATAR_DATA is not None:
+        return _CACHED_QATAR_DATA
+    if not os.path.exists(QATAR_JSON):
+        return {}
+    try:
+        with open(QATAR_JSON, "r", encoding="utf-8") as f:
+            _CACHED_QATAR_DATA = json.load(f)
+        return _CACHED_QATAR_DATA
+    except Exception:
+        return {}
+
+
 DRIVER_SYNONYMS = {
     "verstappen": "VER", "max": "VER", "ver": "VER",
     "norris": "NOR", "lando": "NOR", "nor": "NOR",
@@ -76,6 +93,8 @@ DRIVER_SYNONYMS = {
     "bottas": "BOT", "valtteri": "BOT", "bot": "BOT",
     "lindblad": "LIN", "arvid": "LIN", "lin": "LIN",
     "ricciardo": "RIC", "daniel": "RIC", "ric": "RIC",
+    "camara": "CAM", "rafael": "CAM", "cam": "CAM",
+    "crawford": "CRA", "jak": "CRA", "cra": "CRA",
 }
 
 DRIVER_FULL_NAMES = {
@@ -87,7 +106,7 @@ DRIVER_FULL_NAMES = {
     "BOR": "Gabriel Bortoleto", "TSU": "Yuki Tsunoda", "LAW": "Liam Lawson",
     "HAD": "Isack Hadjar", "DOO": "Jack Doohan", "COL": "Franco Colapinto",
     "PER": "Sergio Perez", "BOT": "Valtteri Bottas", "LIN": "Arvid Lindblad",
-    "RIC": "Daniel Ricciardo",
+    "RIC": "Daniel Ricciardo", "CAM": "Rafael Camara", "CRA": "Jak Crawford",
 }
 
 TEAM_SYNONYMS = {
@@ -631,6 +650,7 @@ def query_historical_race_data(
     q_lower = user_question.lower()
     hist_df = get_hist_df()
     lv_data = get_las_vegas_data()
+    qatar_data = get_qatar_data()
 
     # 1. Track vs Track Comparison (e.g. "compare monaco and monza")
     if len(circuits_found) >= 2 and any(k in q_lower for k in ["compare", "vs", "versus", "difference", "between"]):
@@ -671,9 +691,26 @@ def query_historical_race_data(
             recent_lines = "\n".join([f"* Rd {int(r['round'])}: {r['circuit']} — **{r['driver']}** ({r['team']}, Grid P{int(r['grid_position'])})" for _, r in sub_w.tail(8).iterrows()])
             return f"### 📊 {target_yr} F1 Season Winners Summary ({len(sub_w)} Races Logged)\n\n#### 🏆 Top Race Winners ({target_yr})\n{top_lines}\n\n#### 🏁 Latest Concluded Rounds ({target_yr})\n{recent_lines}"
 
-    # 4. Specific Historical / Completed GP Lookup when user explicitly asks about a year/track (e.g. "who won the 2024 British GP?", "Las Vegas 2026 qualifying")
-    if (seasons_found or circuits_found) and any(k in q_lower for k in ["who won", "winner", "results", "podium", "quali", "qualifying", "pole", "fp3", "fp2", "practice", "happened in", "grid"]):
-        # Special rich Las Vegas 2026 JSON lookup
+    # 4. Specific Historical / Completed GP Lookup when user explicitly asks about a year/track (e.g. "who won the 2024 British GP?", "Qatar 2026 qualifying")
+    if (seasons_found or circuits_found) and any(k in q_lower for k in ["who won", "winner", "results", "result", "podium", "quali", "qualifying", "pole", "fp1", "fp2", "fp3", "practice", "happened in", "grid", "strateg"]):
+        # Special rich Qatar 2026 JSON lookup (Round 22)
+        if ("Lusail (Qatar GP)" in circuits_found or "qatar" in q_lower or "lusail" in q_lower) and (not seasons_found or 2026 in seasons_found) and qatar_data:
+            q_top = qatar_data.get("qualifying", [])[:5]
+            r_top = qatar_data.get("race", [])[:5]
+            if any(k in q_lower for k in ["quali", "qualifying", "pole"]) and not any(k in q_lower for k in ["race", "who won"]):
+                q_lines = "\n".join([f"* **Q3 P{x['pos']}: {x['driver']} ({x['name']}, {x['team']})** — Q3: `{x['q3']}` | Q1: `{x['q1']}`, Q2: `{x['q2']}`" for x in q_top])
+                return f"### ⏱️ 2026 Qatar GP (Lusail) — Official Qualifying Results\n{q_lines}\n\n*Note: **George Russell** swept Q1, Q2, and Q3 to take Pole (`1:21.695`) ahead of Kimi Antonelli (`1:21.823`). Rafael Camara (`CAM`, P15) received a 3-place grid penalty for impeding Bortoleto (dropping to P18), while Sergio Perez started P22.*"
+            if any(k in q_lower for k in ["fp1", "fp2", "fp3", "practice", "free practice"]):
+                sess_k = "fp1" if "fp1" in q_lower else ("fp2" if "fp2" in q_lower else "fp3")
+                fp_list = qatar_data.get(sess_k, [])[:5]
+                fp_lines = "\n".join([f"* **P{x['pos']}: {x['driver']} ({x['name']}, {x['team']})** — Best: `{x['best_time']}` ({x['gap']}, {x['laps']} laps)" for x in fp_list])
+                return f"### 🔧 2026 Qatar GP — Official {sess_k.upper()} Classification\n{fp_lines}\n\n*Highlight: **Kimi Antonelli** swept all three Free Practice sessions (`FP1: 1:23.217`, `FP2: 1:23.077`, `FP3: 1:22.400`), with Jak Crawford (`CRA`) driving Aston Martin in FP1.*"
+            if not team_found:
+                r_lines = "\n".join([f"* **P{x['pos']}: {x['driver']} ({x['name']}, {x['team']})** — Grid P{x['grid']} | Time/Gap: `{x['time']}`" for x in r_top])
+                strat_txt = qatar_data.get("meta", {}).get("strategy_notes", "")
+                return f"### 🏁 2026 Qatar GP (Round 22, Lusail) — Official Race Classification\n{r_lines}\n\n* **Race & Strategy Summary:** {strat_txt}"
+
+        # Special rich Las Vegas 2026 JSON lookup (Round 21)
         if ("Las Vegas Strip Circuit" in circuits_found or "las vegas" in q_lower or "vegas" in q_lower) and (not seasons_found or 2026 in seasons_found) and lv_data:
             q_top = lv_data.get("qualifying", [])[:3]
             fp3_top = lv_data.get("fp3", [])[:3]
@@ -746,6 +783,12 @@ def build_rag_packet_for_llm(
     parts = []
     if rag_extra:
         parts.append(f"[Cross-Season / Dataset Retrieval]:\n{rag_extra}")
+
+    # Inject Qatar 2026 summary if Lusail/Qatar is active or referenced
+    qatar_data = get_qatar_data()
+    if qatar_data and ("qatar" in circuit_name.lower() or "lusail" in circuit_name.lower() or "qatar" in user_question.lower()):
+        meta_q = qatar_data.get("meta", {})
+        parts.append(f"[Official 2026 Qatar GP Strategy Notes]: {meta_q.get('strategy_notes', '')}")
 
     if session_data is not None and not session_data.empty and "final_position" in session_data.columns:
         cols = [c for c in ["final_position", "driver", "team", "grid_position"] if c in session_data.columns]

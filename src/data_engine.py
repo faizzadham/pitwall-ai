@@ -52,13 +52,18 @@ TEAM_COLORS = {
     "Mercedes": "#27F4D2",
     "Aston Martin": "#229971",
     "Alpine": "#0093CC",
+    "Alpine F1 Team": "#0093CC",
     "Williams": "#64C4FF",
     "Racing Bulls": "#6692FF",
     "RB": "#6692FF",
+    "RB F1 Team": "#6692FF",
     "Sauber / Audi": "#52E252",
     "Sauber": "#52E252",
+    "Audi": "#F50537",
     "Haas": "#B6BABD",
-    "Haas F1 Team": "#B6BABD"
+    "Haas F1 Team": "#B6BABD",
+    "Cadillac": "#1E5BC6",
+    "Cadillac F1 Team": "#1E5BC6"
 }
 
 def get_latest_dataset():

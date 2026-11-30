@@ -492,7 +492,7 @@ _CACHED_2026_MTIME = 0
 
 def evaluate_season_2026_accuracy(predictor=None):
     """
-    Evaluates AI prediction accuracy against real 2026 season data (Rounds 1–21).
+    Evaluates AI prediction accuracy against real 2026 season data (Rounds 1–22).
     Computes exact winner hit rate, podium overlap precision, and position MAE.
     """
     global _CACHED_2026_EVAL, _CACHED_2026_MTIME
@@ -590,6 +590,7 @@ def evaluate_season_2026_accuracy(predictor=None):
     summary = {
         "total_races": n,
         "winner_hits": total_winner_hits,
+        "podium_hits": total_pod_hits,
         "winner_accuracy_pct": round(total_winner_hits / n * 100, 1) if n > 0 else 0,
         "podium_accuracy_pct": round(total_pod_hits / (n * 3) * 100, 1) if n > 0 else 0,
         "avg_mae": round(total_mae / n, 2) if n > 0 else 0,
@@ -644,7 +645,7 @@ def create_season_2026_accuracy_chart(rounds_df: pd.DataFrame):
     ), secondary_y=True)
 
     fig.update_layout(
-        title="<b>2026 Season Real-World Accuracy: Winner & Podium Hits vs Grid Deviation (Rounds 1–21)</b>",
+        title=f"<b>2026 Season Real-World Accuracy: Winner & Podium Hits vs Grid Deviation (Rounds 1–{len(rounds_df)})</b>",
         xaxis=dict(title="2026 Championship Round", showgrid=False),
         yaxis=dict(title="Podium Finishers Matched (0 to 3)", range=[0, 3.5], showgrid=True, gridcolor="#22272E"),
         yaxis2=dict(title="Position Error (MAE, lower is better)", range=[0, 8], showgrid=False),

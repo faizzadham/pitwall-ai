@@ -211,7 +211,19 @@ def _answer_active_team_strategy(
                     is_win = True
                 ds.append(f"**{r['driver']}** (Grid P{gp} ➔ Finish P{fp})")
 
-            if "Mercedes" in team_match:
+            is_qatar = "qatar" in circuit_name.lower() or "lusail" in circuit_name.lower()
+            if is_qatar:
+                if "Mercedes" in team_match:
+                    strat = "Mandatory **2-Stop Strategy (27-Lap Stint Cap)**: Both drivers started on **Medium (C2)**, boxed under the **Lap 11 Virtual Safety Car** for **Hard (C1)** tires, then completed a second stint onto fresh **Hard (C1)** rubber. Pole-sitter **Russell (P2)** picked up debris floor damage requiring a repair pit stop, freeing **Antonelli (P1)** to win by +31.476s."
+                elif "McLaren" in team_match:
+                    strat = "Mandatory **2-Stop Strategy**: **Piastri (P3)** & **Norris (P5)** opened on **Mediums**, reacted to the **Lap 11 VSC** onto **Hard (C1)** rubber, and Piastri closed on a final **Medium (C2)** stint (with no fresh Hards left) to defend P3 from Verstappen."
+                elif "Ferrari" in team_match:
+                    strat = "Executed a mandatory **2-Stop Medium ➔ Hard ➔ Hard strategy** (observing Pirelli's 27-lap max tire limit), bringing **Hamilton (P6)** and **Leclerc (P7)** cleanly into double points."
+                elif "Red Bull" in team_match:
+                    strat = "Executed a mandatory **2-Stop Medium ➔ Hard ➔ Hard strategy**; **Verstappen (P4)** pressured Piastri until the flag (+1.2s off P3) while **Hadjar (P8)** scored solid points."
+                else:
+                    strat = "Executed a mandatory **2-Stop Medium/Hard strategy** enforced by Pirelli's 27-lap maximum stint limit at Lusail, utilizing the **Lap 11 VSC** cheap pit window."
+            elif "Mercedes" in team_match:
                 strat = "Optimal **1-Stop Strategy**: started on **C3 Medium (Yellow)** to control Turn 1 launch, then staggered pit stops on Laps 20–21 for **C2 Hard (White)** tires to the flag, defending against Ferrari undercut threats."
             elif "Ferrari" in team_match:
                 strat = "Aggressive **1-Stop Undercut Strategy**: started on **C3 Mediums**, pitting early around Lap 18 to pressure rivals before managing **C2 Hards** to the chequered flag."
@@ -268,8 +280,18 @@ def _answer_active_driver_query(
             fp = int(r["final_position"])
             gp = int(r["grid_position"])
             badge = "🏆 Race Winner (P1)" if fp == 1 else (f"🥈/🥉 Podium Finish (P{fp})" if fp <= 3 else f"P{fp}")
-            stint = "Medium (L1–21) ➔ Hard (L22–End) 1-stop" if deg_level != "Very High" else "Soft ➔ Medium ➔ Hard 2-stop"
-            return f"### 🏁 {full_name} (`{drv}`, {r.get('team', '')}) — {circuit_name} Race Report\n* **Result:** Started Grid **P{gp}** ➔ Finished **{badge}**\n* **Stint Strategy:** Executed clean **{stint}**, balancing thermal wear and defensive pit window deltas."
+            if "qatar" in circuit_name.lower() or "lusail" in circuit_name.lower():
+                if drv == "PIA":
+                    stint = "Mandatory 2-stop (Medium ➔ Hard ➔ Medium due to exhausted new Hard sets, Lap 11 VSC)"
+                elif drv == "RUS":
+                    stint = "Mandatory 2-stop (Medium ➔ Hard ➔ Hard; suffered debris floor damage causing a slow pit stop while leading from Pole)"
+                elif drv == "ANT":
+                    stint = "Mandatory 2-stop (Medium C2 ➔ Hard C1 ➔ Hard C1 under Lap 11 VSC; won by +31.476s with Fastest Lap 1:25.407)"
+                else:
+                    stint = "Mandatory 2-stop (Medium C2 ➔ Hard C1 ➔ Hard C1 under Pirelli 27-lap max stint cap)"
+            else:
+                stint = "Medium (L1–21) ➔ Hard (L22–End) 1-stop" if deg_level != "Very High" else "Soft ➔ Medium ➔ Hard 2-stop"
+            return f"### 🏁 {full_name} (`{drv}`, {r.get('team', '')}) — {circuit_name} Race Report\n* **Result:** Started Grid **P{gp}** ➔ Finished **{badge}**\n* **Stint Strategy:** Executed **{stint}**."
 
     if pred_df is not None and not pred_df.empty:
         match = pred_df[pred_df["driver"] == drv]
@@ -431,19 +453,21 @@ Currently synced with **{circuit_name}** (`{session_type}`). You can ask me anyt
             return drv_ans
 
     # E. Active Session Queries (Race Results, Pit Strategy, Quali, FP)
+    is_qatar_ctx = "qatar" in circuit_name.lower() or "lusail" in circuit_name.lower()
     if any(k in q_lower for k in ["who won", "winner", "podium", "results", "who got p1", "top 3", "classification", "who finished"]):
         if session_data is not None and not session_data.empty and "final_position" in session_data.columns:
             top3 = session_data.sort_values("final_position").head(3)
             lines = [f"* **P{int(r['final_position'])}: {DRIVER_FULL_NAMES.get(r['driver'], r['driver'])} (`{r['driver']}`, {r['team']})** — Grid P{int(r['grid_position'])}" for _, r in top3.iterrows()]
-            return f"### 🏁 Official Race Podium — {circuit_name}\n" + "\n".join(lines) + f"\n\n* **Winning Strategy:** 1-Stop Medium (L1–20) ➔ Hard (L21–{laps})."
+            win_strat_note = "Mandatory 2-Stop (Medium ➔ Hard ➔ Hard) under Pirelli 27-lap max stint cap + Lap 11 VSC." if is_qatar_ctx else f"1-Stop Medium (L1–20) ➔ Hard (L21–{laps})."
+            return f"### 🏁 Official Race Podium — {circuit_name}\n" + "\n".join(lines) + f"\n\n* **Winning Strategy:** {win_strat_note}"
         elif pred_df is not None and not pred_df.empty:
             top3 = pred_df.head(3)
             lines = [f"* **Projected P{int(r['predicted_rank'])}: {r['driver']} ({r['team']})** — Grid P{r['grid_position']} | Win Prob: **{r['win_prob']*100:.1f}%**" for _, r in top3.iterrows()]
             return f"### 🔮 AI Projected Race Outcome — {circuit_name}\n" + "\n".join(lines)
 
     if any(k in q_lower for k in ["strateg", "pit stop", "1-stop", "2-stop", "one stop", "two stop", "pit window", "when to box"]):
-        if deg_level == "Very High":
-            return f"### ⏱️ Tactical Pit Strategy — {circuit_name}\n* **Degradation:** **{deg_level}**\n* **Recommended:** Aggressive **2-Stop Strategy**: Soft (L1–14) ➔ Medium (L15–34) ➔ Hard (L35–{laps})."
+        if is_qatar_ctx or "Very High" in str(deg_level) or "Extreme" in str(deg_level):
+            return f"### ⏱️ Tactical Pit Strategy — {circuit_name}\n* **Degradation:** **{deg_level}** (27-lap maximum stint cap at Lusail)\n* **Mandatory Strategy:** Minimum **2-Stop Strategy**: **Medium (C2) ➔ Hard (C1) ➔ Hard (C1)** (reacting early under VSC/Safety Car to cut pit delta loss)."
         return f"### ⏱️ Tactical Pit Strategy — {circuit_name}\n* **Degradation:** **{deg_level}**\n* **Recommended:** **1-Stop Strategy**: C3 Medium (L1–21) ➔ C2 Hard (L22–{laps}).\n* **Pit Window:** Laps **18–24** (Green-flag loss ~21.5s vs. ~12.0s under Safety Car; track SC probability is **{sc_prob*100:.0f}%**)."
 
     if any(k in q_lower for k in ["undercut", "overcut"]):
